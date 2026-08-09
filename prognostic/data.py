@@ -20,6 +20,7 @@ depends on and the tests pin down:
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -63,6 +64,10 @@ class Cohort:
     name: str
     expr: pd.DataFrame  # index = sample id, columns = HUGO symbol
     clinical: pd.DataFrame  # index = sample id; time, event, site
+    # Samples that had expression measured but no usable survival record.
+    # Recorded rather than recomputed because it is the participant flow, and
+    # a reader cannot reconstruct it from the analysed cohort alone.
+    n_dropped: int = 0
 
     def __post_init__(self) -> None:
         if not self.expr.index.equals(self.clinical.index):
@@ -228,11 +233,12 @@ def load_cohort(name: str) -> Cohort:
     shared = expr.index.intersection(clinical.index)
     if len(shared) == 0:
         raise ValueError(f"{name}: expression and clinical share no ids")
+    dropped = len(expr.index) - len(shared)
     expr = expr.loc[shared].sort_index()
     clinical = clinical.loc[shared].sort_index()
     clinical["site"] = _site_labels(name, clinical.index, clinical_path)
 
-    return Cohort(name=name, expr=expr, clinical=clinical)
+    return Cohort(name=name, expr=expr, clinical=clinical, n_dropped=dropped)
 
 
 def load_aligned() -> tuple[Cohort, Cohort]:
@@ -248,8 +254,9 @@ def load_aligned() -> tuple[Cohort, Cohort]:
         raise ValueError(f"only {len(genes)} shared genes; expected ~17k")
     genes = genes.sort_values()
     return (
-        Cohort(tcga.name, tcga.expr[genes], tcga.clinical),
-        Cohort(metabric.name, metabric.expr[genes], metabric.clinical),
+        Cohort(tcga.name, tcga.expr[genes], tcga.clinical, tcga.n_dropped),
+        Cohort(metabric.name, metabric.expr[genes], metabric.clinical,
+               metabric.n_dropped),
     )
 
 
@@ -265,6 +272,13 @@ def cache_aligned() -> Path:
     for cohort in (tcga, metabric):
         cohort.expr.to_parquet(PROCESSED / f"{cohort.name}_expr.parquet")
         cohort.clinical.to_parquet(PROCESSED / f"{cohort.name}_clinical.parquet")
+    (PROCESSED / "provenance.json").write_text(
+        json.dumps(
+            {c.name: {"n_dropped_no_survival": c.n_dropped} for c in (tcga, metabric)},
+            indent=2,
+        )
+        + "\n"
+    )
     return PROCESSED
 
 
@@ -272,4 +286,10 @@ def load_cached(name: str) -> Cohort:
     """Read a cohort written by `cache_aligned`."""
     expr = pd.read_parquet(PROCESSED / f"{name}_expr.parquet")
     clinical = pd.read_parquet(PROCESSED / f"{name}_clinical.parquet")
-    return Cohort(name=name, expr=expr, clinical=clinical)
+    provenance = PROCESSED / "provenance.json"
+    dropped = (
+        json.loads(provenance.read_text()).get(name, {}).get("n_dropped_no_survival", 0)
+        if provenance.exists()
+        else 0
+    )
+    return Cohort(name=name, expr=expr, clinical=clinical, n_dropped=dropped)

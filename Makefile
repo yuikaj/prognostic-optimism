@@ -1,6 +1,6 @@
 PY := .venv/bin/python
 
-.PHONY: help install data test describe protocols random external clinical figures all clean
+.PHONY: help install data test describe protocols random external clinical audit figures all clean
 
 help:
 	@echo "  make install    create .venv and install the package"
@@ -11,6 +11,7 @@ help:
 	@echo "  make random     random-signature null -> reports/02_random_signatures.json"
 	@echo "  make external   both-direction external validation -> reports/03_external.json"
 	@echo "  make clinical   calibration + net benefit -> reports/04_clinical_utility.json"
+	@echo "  make audit      self-filling reporting checklist -> AUDIT.md"
 	@echo "  make figures    redraw every figure from the result files"
 	@echo "  make all        every experiment, then the figures"
 
@@ -50,10 +51,13 @@ external:
 clinical:
 	$(PY) scripts/04_clinical_utility.py
 
+audit:
+	$(PY) scripts/05_audit.py
+
 figures:
 	$(PY) scripts/make_figures.py
 
-all: describe protocols random external clinical figures
+all: describe protocols random external clinical audit figures
 
 clean:
 	rm -rf data/interim data/processed

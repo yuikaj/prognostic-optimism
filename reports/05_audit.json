@@ -1,0 +1,144 @@
+{
+  "title": "Reporting audit: 100-gene signature, TCGA development, METABRIC external validation",
+  "summary": {
+    "n_items": 12,
+    "n_pass": 3,
+    "n_flag": 8,
+    "n_not_assessable": 1,
+    "flagged": [
+      "S1",
+      "S2",
+      "A1",
+      "A2",
+      "A3",
+      "F1",
+      "R2",
+      "E1"
+    ],
+    "not_assessable": [
+      "U2"
+    ]
+  },
+  "checks": [
+    {
+      "item": "P1",
+      "topic": "Participants",
+      "question": "Is the sample flow reported?",
+      "verdict": "pass",
+      "value": "1069 analysed, 13 excluded",
+      "detail": "no overall survival time recorded, or a non-positive one"
+    },
+    {
+      "item": "S1",
+      "topic": "Sample size",
+      "question": "At least 10 events per predictor in the model?",
+      "verdict": "flag",
+      "value": "1.51 events per predictor",
+      "detail": "151 events, 100 predictors."
+    },
+    {
+      "item": "S2",
+      "topic": "Sample size",
+      "question": "At least 10 events per candidate the model could have chosen?",
+      "verdict": "flag",
+      "value": "0.0100 events per candidate",
+      "detail": "The ten-events rule is usually applied to the 100 predictors that survived, not the 15113 that competed. Selection is where the degrees of freedom are spent."
+    },
+    {
+      "item": "A1",
+      "topic": "Analysis",
+      "question": "Was predictor selection repeated inside every resample?",
+      "verdict": "flag",
+      "value": "+0.153 C-index",
+      "detail": "Measured as the gap between selecting before the split and selecting inside the training fold."
+    },
+    {
+      "item": "A2",
+      "topic": "Analysis",
+      "question": "Is the performance estimate precise enough to act on?",
+      "verdict": "flag",
+      "value": "0.608, interval width 0.197",
+      "detail": "[0.509, 0.705]. A wide interval is not a small flaw here: it means one more split could have told a different story."
+    },
+    {
+      "item": "A3",
+      "topic": "Analysis",
+      "question": "Does the model beat a null model of the same size?",
+      "verdict": "flag",
+      "value": "46.2% of random models match it",
+      "detail": "Random predictor sets of the same size, same model, same splits."
+    },
+    {
+      "item": "F1",
+      "topic": "Performance",
+      "question": "Has the cohort been followed as long as the horizon being reported?",
+      "verdict": "flag",
+      "value": "median follow-up 116 vs horizon 120 months",
+      "detail": "Past the median, more than half the cohort is censored rather than observed, and the estimate leans increasingly on the survival model rather than on what was seen."
+    },
+    {
+      "item": "R1",
+      "topic": "Performance",
+      "question": "Is the reporting horizon within the follow-up?",
+      "verdict": "pass",
+      "value": "120 of 192 months supported",
+      "detail": "Kaplan-Meier returns a number past the follow-up without complaining. That number is an extrapolation."
+    },
+    {
+      "item": "R2",
+      "topic": "Performance",
+      "question": "Are the predicted probabilities calibrated?",
+      "verdict": "flag",
+      "value": "worst bin off by 0.269",
+      "detail": "Largest absolute gap between predicted and Kaplan-Meier observed risk across bins of predicted risk."
+    },
+    {
+      "item": "U1",
+      "topic": "Usefulness",
+      "question": "Does acting on the model beat treating everyone and treating nobody?",
+      "verdict": "pass",
+      "value": "3 of 14 thresholds",
+      "detail": "Counted only where net benefit exceeds both free alternatives."
+    },
+    {
+      "item": "U2",
+      "topic": "Usefulness",
+      "question": "Does it beat the predictors that are already free?",
+      "verdict": "not assessable",
+      "value": null,
+      "detail": "Stage, grade and nodal status cost nothing. A molecular model that does not beat them has not earned the assay."
+    },
+    {
+      "item": "E1",
+      "topic": "External validation",
+      "question": "Are the two cohorts comparable enough to compare a C-index across?",
+      "verdict": "flag",
+      "value": "event rates differ by 43.6%",
+      "detail": "Concordance is computed over the pairs censoring leaves comparable. Different censoring, different pairs, different quantity. An external number above the internal one may say nothing about the model."
+    }
+  ],
+  "evidence": {
+    "n_samples": 1069,
+    "n_events": 151,
+    "n_excluded": 13,
+    "exclusion_reason": "no overall survival time recorded, or a non-positive one",
+    "evaluation_median_followup_months": 116.466666666667,
+    "n_candidates_screened": 15113,
+    "n_predictors_in_model": 100,
+    "optimism_from_selection": 0.15307976255881672,
+    "honest_c_index": 0.6079464575823945,
+    "honest_ci": [
+      0.5085800111061833,
+      0.7053522097989684
+    ],
+    "fraction_random_matching": 0.462,
+    "reporting_horizon_months": 120.0,
+    "supportable_horizon_months": 192.0,
+    "max_calibration_error": 0.26912422899661936,
+    "thresholds_beating_both": 3,
+    "thresholds_evaluated": 14,
+    "external_event_rate": 0.5775644264780192,
+    "development_event_rate": 0.1412535079513564,
+    "beats_clinical_baseline": null
+  }
+}

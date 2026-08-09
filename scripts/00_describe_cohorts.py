@@ -38,6 +38,7 @@ def describe(cohort: D.Cohort) -> dict:
         "n_samples": int(cohort.expr.shape[0]),
         "n_genes": int(cohort.expr.shape[1]),
         "n_events": int(cohort.n_events),
+        "n_dropped_no_survival": int(cohort.n_dropped),
         "event_rate": float(cohort.n_events / cohort.expr.shape[0]),
         "median_followup_months": float(clinical["time"].median()),
         "supported_predictors_at_10_epv": int(cohort.n_events // 10),

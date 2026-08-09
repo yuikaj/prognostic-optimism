@@ -197,13 +197,63 @@ extreme statistic. Filtering drops the largest |z| in the cohort from 7.21 to
 than the effect being measured, so every split-based protocol runs 25 times
 and the spread is reported next to the mean.
 
+## A checklist that fills itself in
+
+TRIPOD is a reporting guideline, and it works for what it is: the authors tick
+the items to say each one was reported. What it cannot do is notice that an
+item was reported *and wrong*. Everything above is a study that would tick the
+boxes. It states its sample size, names its validation scheme, reports a
+held-out C-index and an external validation, and the number is inflated by
+0.153 anyway.
+
+So `prognostic/audit.py` turns the reporting topics into **quantities with
+rules**. You supply the evidence, it computes the verdicts. Three outcomes,
+and the third is the one that matters: an item with no evidence behind it is
+never a pass. A checklist that reads "we did not measure this" as "this is
+fine" launders the omission into a tick.
+
+Run on this project's own model, from this project's own result files:
+
+```
+make audit     # -> AUDIT.md, reports/05_audit.json
+```
+
+**3 pass, 8 flagged, 1 not assessable, of 12 items.** The full report is in
+[AUDIT.md](AUDIT.md). Selected rows:
+
+| | Question | Verdict | Measured |
+|---|---|---|---|
+| S2 | 10 events per candidate the model could have chosen? | **flag** | 0.0100 |
+| A1 | Was selection repeated inside every resample? | **flag** | +0.153 C-index |
+| A3 | Does it beat a null model of the same size? | **flag** | 46.2% of random models match it |
+| R2 | Are the predicted probabilities calibrated? | **flag** | worst bin off by 0.269 |
+| U2 | Does it beat the predictors that are already free? | _not assessable_ | -- |
+| E1 | Are the cohorts comparable enough to compare a C-index? | **flag** | event rates differ by 43.6% |
+
+Two of those are worth pulling out.
+
+**S2 is a rule this project added.** The ten-events-per-predictor convention is
+applied to the predictors that survived selection. Applied instead to the
+15,113 that competed for the slot, the ratio is 0.0100. Selection is where the
+degrees of freedom are actually spent, and counting only the survivors hides
+that.
+
+**U2 flags the project that wrote the checklist.** Stage, grade and nodal
+status cost nothing, they have not been run here as a baseline, and the audit
+says so rather than passing an item nobody measured. A self-audit that cannot
+fail its author is a press release.
+
+The rules and their thresholds are the reusable part. `Evidence` is a flat set
+of numbers, so the checklist runs against an analysis this codebase never
+touched.
+
 ## Reproducing
 
 ```bash
 make install     # .venv, python 3.9
 make data        # ~1GB from cBioPortal, then builds the aligned cache
-make test        # 42 tests
-make all         # describe + protocols -> reports/*.json
+make test        # 80 tests
+make all         # every experiment, the audit, then the figures
 ```
 
 The tests target failures that would still produce a fitted model and a
@@ -219,8 +269,6 @@ than a 404, which looks like a network fault and is not. The working host is
 
 ## Still to build
 
-- A reusable validation protocol and a TRIPOD-aligned checklist, so the
-  findings arrive as something to run rather than something to read
 - Clinical covariates as a baseline. Stage, grade and nodal status are free,
   and a signature that does not beat them has not earned a sequencing bill
 - A second disease. Every conclusion here is breast cancer and overall
