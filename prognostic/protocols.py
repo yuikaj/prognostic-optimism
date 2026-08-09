@@ -46,12 +46,33 @@ PENALIZER = 0.1
 TEST_SIZE = 0.3
 
 
-def prefilter(expr: pd.DataFrame) -> pd.DataFrame:
-    """Drop genes detected in too few samples. Uses no outcome information."""
-    detected = (expr > MIN_DETECTED_VALUE).mean() >= MIN_DETECTED_FRACTION
-    if not detected.any():
+def detected_genes(expr: pd.DataFrame) -> pd.Index:
+    """Genes seen in at least a fifth of samples. Uses no outcome information.
+
+    The threshold is written for log2(RSEM+1), where a value above 1 means the
+    gene was observed at all. **It is meaningless on microarray data**:
+    METABRIC intensities floor around 4.56, so every gene clears it and the
+    filter silently becomes a no-op. Anything comparing the two cohorts must
+    therefore derive the gene set from the sequencing cohort and apply it to
+    both, which `prefilter(expr, reference=...)` exists to do.
+    """
+    return pd.Index(
+        expr.columns[(expr > MIN_DETECTED_VALUE).mean() >= MIN_DETECTED_FRACTION]
+    )
+
+
+def prefilter(expr: pd.DataFrame, reference: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Drop genes detected in too few samples.
+
+    With `reference`, the detected set is computed on that cohort instead and
+    intersected with this one's columns. That is how the microarray cohort gets
+    a filter that means something.
+    """
+    source = expr if reference is None else reference
+    keep = detected_genes(source).intersection(expr.columns)
+    if len(keep) == 0:
         raise ValueError("expression filter removed every gene")
-    return expr.loc[:, detected]
+    return expr.loc[:, keep]
 
 
 @dataclass(frozen=True)
@@ -68,9 +89,48 @@ class RiskModel:
     std: pd.Series
     fitter: CoxPHFitter
 
-    def risk(self, expr: pd.DataFrame) -> np.ndarray:
-        scaled = (expr[self.genes] - self.mean) / self.std
-        return self.fitter.predict_partial_hazard(scaled).to_numpy()
+    def risk(self, expr: pd.DataFrame, rescale: str = "train") -> np.ndarray:
+        """Predicted hazard for `expr`.
+
+        `rescale="train"` applies the training cohort's own mean and standard
+        deviation, which is the only correct choice inside one cohort.
+
+        `rescale="cohort"` standardises with the evaluation cohort's own
+        statistics. Within a cohort that is a leak. **Across platforms it is
+        the point**: RSEM counts and microarray intensities do not share a
+        scale, so a model fitted on one and applied to the other without
+        rescaling is being asked a question about units, not about biology. It
+        consults no outcome, but it does use the evaluation cohort's expression
+        distribution, so it is reported as a named condition rather than
+        applied silently.
+        """
+        return self.fitter.predict_partial_hazard(
+            self._scaled(expr, rescale)
+        ).to_numpy()
+
+    def _scaled(self, expr: pd.DataFrame, rescale: str) -> pd.DataFrame:
+        sub = expr[self.genes]
+        if rescale == "train":
+            return (sub - self.mean) / self.std
+        if rescale == "cohort":
+            return (sub - sub.mean()) / sub.std().replace(0.0, 1.0)
+        raise ValueError(f"unknown rescale {rescale!r}; use 'train' or 'cohort'")
+
+    def event_probability(
+        self, expr: pd.DataFrame, horizon: float, rescale: str = "train"
+    ) -> np.ndarray:
+        """Predicted probability of the event by `horizon`, per sample.
+
+        A hazard ranks patients; it does not say how likely anything is. Every
+        clinical use of a model needs the absolute number instead, and it is
+        the absolute number that calibration and net benefit are about. A model
+        can rank perfectly and still be unusable because its probabilities are
+        wrong.
+        """
+        surv = self.fitter.predict_survival_function(
+            self._scaled(expr, rescale), times=[horizon]
+        )
+        return 1.0 - surv.to_numpy().ravel()
 
 
 def fit_risk_model(
@@ -103,14 +163,52 @@ def fit_risk_model(
     return RiskModel(genes=genes, mean=mean, std=std, fitter=fitter)
 
 
-def c_index(model: RiskModel, expr, time, event) -> float:
+def c_index(model: RiskModel, expr, time, event, rescale: str = "train") -> float:
     """Concordance of predicted risk with observed survival.
 
     The negation is load-bearing. `concordance_index` expects a predicted
     *time*, and the model predicts a *hazard*; passing the hazard unnegated
     returns 1 - c, which looks like a useless model rather than a sign error.
     """
-    return float(concordance_index(time, -model.risk(expr), event))
+    return float(concordance_index(time, -model.risk(expr, rescale), event))
+
+
+def bootstrap_c_index(
+    risk: np.ndarray,
+    time: np.ndarray,
+    event: np.ndarray,
+    n_boot: int = 1000,
+    seed: int = 0,
+) -> dict:
+    """Percentile interval for a C-index measured once on a whole cohort.
+
+    Within-cohort protocols get their spread from repeated splits. An external
+    validation has no splits to repeat: the model is fitted once and the whole
+    other cohort is the test set, so the uncertainty that remains is which
+    patients happen to be in it. Resampling patients with replacement is what
+    estimates that, and without it two external numbers cannot be compared.
+    """
+    rng = np.random.default_rng(seed)
+    n = len(time)
+    scores = np.empty(n_boot)
+    drawn = 0
+    for i in range(n_boot):
+        while True:
+            idx = rng.integers(0, n, size=n)
+            # A resample with no events has an undefined concordance; redraw
+            # rather than let it become a silent NaN in the percentile.
+            if event[idx].sum() > 0:
+                break
+        scores[i] = concordance_index(time[idx], -risk[idx], event[idx])
+        drawn += 1
+    return {
+        "point": float(concordance_index(time, -risk, event)),
+        "ci_low": float(np.percentile(scores, 2.5)),
+        "ci_high": float(np.percentile(scores, 97.5)),
+        "n_boot": int(drawn),
+        "n_samples": int(n),
+        "n_events": int(event.sum()),
+    }
 
 
 def _evaluate(expr, clinical, train_idx, eval_idx, select_idx, sizes) -> dict:

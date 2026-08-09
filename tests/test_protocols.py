@@ -196,3 +196,87 @@ class TestProtocolWiring:
     def test_unknown_protocol_is_an_error(self, cohort):
         with pytest.raises(KeyError, match="unknown protocol"):
             P.run_protocol("wishful", cohort[0], cohort[1], [3], seed=0)
+
+
+class TestCrossPlatform:
+    def test_reference_filter_applies_the_other_cohorts_gene_set(self):
+        """A microarray cohort has no genes below the RSEM threshold to drop."""
+        seq = pd.DataFrame(
+            {"kept": np.full(50, 5.0), "dropped": np.zeros(50), "extra": np.full(50, 5.0)}
+        )
+        array = pd.DataFrame(
+            {"kept": np.full(50, 6.0), "dropped": np.full(50, 6.0)}
+        )
+        assert list(P.prefilter(array).columns) == ["kept", "dropped"]
+        assert list(P.prefilter(array, reference=seq).columns) == ["kept"]
+
+    def test_cohort_rescale_differs_from_train_rescale_on_shifted_data(self, cohort):
+        """The two options must actually do different things, or the condition is fake."""
+        expr, clinical = cohort
+        model = P.fit_risk_model(
+            expr, clinical["time"].to_numpy(), clinical["event"].to_numpy(),
+            pd.Index(["GOOD1", "GOOD2"]),
+        )
+        other = expr * 3.0 + 20.0  # a different "platform"
+        assert not np.allclose(
+            model.risk(other, rescale="train"), model.risk(other, rescale="cohort")
+        )
+
+    def test_cohort_rescale_absorbs_a_linear_platform_change(self, cohort):
+        """Rescaling by the evaluation cohort's own statistics is scale free."""
+        expr, clinical = cohort
+        model = P.fit_risk_model(
+            expr, clinical["time"].to_numpy(), clinical["event"].to_numpy(),
+            pd.Index(["GOOD1", "GOOD2"]),
+        )
+        rescaled = model.risk(expr * 3.0 + 20.0, rescale="cohort")
+        np.testing.assert_allclose(
+            rescaled, model.risk(expr, rescale="cohort"), rtol=1e-6
+        )
+
+    def test_unknown_rescale_is_an_error(self, cohort):
+        expr, clinical = cohort
+        model = P.fit_risk_model(
+            expr, clinical["time"].to_numpy(), clinical["event"].to_numpy(),
+            pd.Index(["GOOD1"]),
+        )
+        with pytest.raises(ValueError, match="unknown rescale"):
+            model.risk(expr, rescale="whatever")
+
+
+class TestBootstrap:
+    def test_interval_brackets_the_point_estimate(self, cohort):
+        expr, clinical = cohort
+        model = P.fit_risk_model(
+            expr, clinical["time"].to_numpy(), clinical["event"].to_numpy(),
+            pd.Index(["GOOD1", "GOOD2"]),
+        )
+        out = P.bootstrap_c_index(
+            model.risk(expr), clinical["time"].to_numpy(),
+            clinical["event"].to_numpy(), n_boot=200, seed=0,
+        )
+        assert out["ci_low"] < out["point"] < out["ci_high"]
+        assert out["n_boot"] == 200
+
+    def test_resamples_without_events_are_redrawn_not_returned_as_nan(self):
+        """One event in the cohort makes empty-event resamples common."""
+        rng = np.random.default_rng(0)
+        n = 30
+        time = np.sort(rng.uniform(1, 50, n))
+        event = np.zeros(n, dtype=int)
+        event[0] = 1
+        risk = rng.normal(size=n)
+        out = P.bootstrap_c_index(risk, time, event, n_boot=100, seed=1)
+        assert np.isfinite(out["ci_low"]) and np.isfinite(out["ci_high"])
+
+    def test_is_reproducible_from_the_seed(self, cohort):
+        expr, clinical = cohort
+        model = P.fit_risk_model(
+            expr, clinical["time"].to_numpy(), clinical["event"].to_numpy(),
+            pd.Index(["GOOD1"]),
+        )
+        risk = model.risk(expr)
+        args = (risk, clinical["time"].to_numpy(), clinical["event"].to_numpy())
+        assert P.bootstrap_c_index(*args, n_boot=100, seed=5) == P.bootstrap_c_index(
+            *args, n_boot=100, seed=5
+        )
