@@ -1,0 +1,43 @@
+PY := .venv/bin/python
+
+.PHONY: help install data test describe protocols all clean
+
+help:
+	@echo "  make install    create .venv and install the package"
+	@echo "  make data       fetch both cohorts and build the aligned cache"
+	@echo "  make test       run the test suite"
+	@echo "  make describe   cohort summary -> reports/00_cohorts.json"
+	@echo "  make protocols  four-protocol comparison -> reports/01_protocols.json"
+	@echo "  make all        describe + protocols"
+
+install:
+	python3.9 -m venv .venv
+	$(PY) -m pip install --quiet --upgrade pip
+	$(PY) -m pip install --quiet --only-binary=:all: -e .
+	$(PY) -m pip install --quiet --only-binary=:all: pytest
+
+# Roughly 1GB over the network and a minute of parsing. cBioPortal moved the
+# datahub off S3; the old cbioportal-datahub.s3.amazonaws.com paths now return
+# AccessDenied rather than a 404, which reads like a network fault and is not.
+data:
+	mkdir -p data/raw data/interim
+	cd data/raw && for study in brca_tcga_pan_can_atlas_2018 brca_metabric; do \
+	  test -f $$study.tar.gz || curl -sSL -o $$study.tar.gz \
+	    https://datahub.assets.cbioportal.org/$$study.tar.gz; \
+	  tar -xzf $$study.tar.gz -C ../interim; \
+	done
+	$(PY) -c "from prognostic.data import cache_aligned; print(cache_aligned())"
+
+test:
+	$(PY) -m pytest -q
+
+describe:
+	$(PY) scripts/00_describe_cohorts.py
+
+protocols:
+	$(PY) scripts/01_protocols.py
+
+all: describe protocols
+
+clean:
+	rm -rf data/interim data/processed
