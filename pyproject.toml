@@ -3,7 +3,7 @@ name = "prognostic-optimism"
 version = "0.1.0"
 description = "How much of a published prognostic C-index is optimism?"
 requires-python = ">=3.9"
-dependencies = ["numpy", "pandas", "scipy", "scikit-learn", "lifelines", "pyarrow"]
+dependencies = ["numpy", "pandas", "scipy", "scikit-learn", "lifelines", "pyarrow", "matplotlib"]
 
 [build-system]
 requires = ["setuptools>=61"]

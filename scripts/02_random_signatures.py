@@ -29,7 +29,8 @@ from prognostic.screening import rank_genes
 
 OUT = Path(__file__).resolve().parent.parent / "reports" / "02_random_signatures.json"
 SIZES = (10, 50, 100)
-N_RANDOM = 200  # per split
+N_RANDOM = 100  # per split; 100 x 5 splits = 500 per length, which is
+                # what the committed results and the README report
 N_SPLITS = 5
 
 
