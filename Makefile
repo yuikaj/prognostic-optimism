@@ -1,6 +1,6 @@
 PY := .venv/bin/python
 
-.PHONY: help install data test describe protocols random figures all clean
+.PHONY: help install data test describe protocols random external clinical figures all clean
 
 help:
 	@echo "  make install    create .venv and install the package"
@@ -9,8 +9,10 @@ help:
 	@echo "  make describe   cohort summary -> reports/00_cohorts.json"
 	@echo "  make protocols  four-protocol comparison -> reports/01_protocols.json"
 	@echo "  make random     random-signature null -> reports/02_random_signatures.json"
+	@echo "  make external   both-direction external validation -> reports/03_external.json"
+	@echo "  make clinical   calibration + net benefit -> reports/04_clinical_utility.json"
 	@echo "  make figures    redraw every figure from the result files"
-	@echo "  make all        describe + protocols + random + figures"
+	@echo "  make all        every experiment, then the figures"
 
 install:
 	python3.9 -m venv .venv
@@ -42,10 +44,16 @@ protocols:
 random:
 	$(PY) scripts/02_random_signatures.py
 
+external:
+	$(PY) scripts/03_external.py
+
+clinical:
+	$(PY) scripts/04_clinical_utility.py
+
 figures:
 	$(PY) scripts/make_figures.py
 
-all: describe protocols random figures
+all: describe protocols random external clinical figures
 
 clean:
 	rm -rf data/interim data/processed

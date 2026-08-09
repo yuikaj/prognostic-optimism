@@ -1,0 +1,344 @@
+{
+  "endpoint": "OS",
+  "signature_size": 100,
+  "n_genes": 15113,
+  "evaluation_cohort": "metabric",
+  "horizon_months": 120.0,
+  "metabric_max_supportable_months": 192.0,
+  "tcga_max_supportable_months": 66.0,
+  "horizon_candidates": [
+    120.0,
+    60.0
+  ],
+  "n_bins": 5,
+  "models": {
+    "internal_metabric": {
+      "label": "internal (METABRIC 30% held out)",
+      "horizon_months": 120.0,
+      "calibration": [
+        {
+          "bin": 0,
+          "n": 119,
+          "n_events": 41,
+          "predicted_mean": 0.19479620744925297,
+          "observed": 0.2396656412790642,
+          "observed_low": 0.17070896887758236,
+          "observed_high": 0.3303983087990211
+        },
+        {
+          "bin": 1,
+          "n": 119,
+          "n_events": 67,
+          "predicted_mean": 0.3134485136985445,
+          "observed": 0.3783349427104562,
+          "observed_low": 0.2958462503375604,
+          "observed_high": 0.4749214505755819
+        },
+        {
+          "bin": 2,
+          "n": 118,
+          "n_events": 75,
+          "predicted_mean": 0.4005156289485489,
+          "observed": 0.4093169085652567,
+          "observed_low": 0.32365458707300554,
+          "observed_high": 0.5077646941190503
+        },
+        {
+          "bin": 3,
+          "n": 119,
+          "n_events": 78,
+          "predicted_mean": 0.4881913570659718,
+          "observed": 0.5342860009062023,
+          "observed_low": 0.4437274963325879,
+          "observed_high": 0.6305361999051757
+        },
+        {
+          "bin": 4,
+          "n": 119,
+          "n_events": 91,
+          "predicted_mean": 0.641335945277152,
+          "observed": 0.6213565925033528,
+          "observed_low": 0.5332039319098045,
+          "observed_high": 0.7100236318479942
+        }
+      ],
+      "net_benefit": [
+        {
+          "threshold": 0.05,
+          "flagged_share": 1.0,
+          "net_benefit": 0.40763295098804764,
+          "treat_all": 0.40763295098804764,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.1,
+          "flagged_share": 0.9915824915824916,
+          "net_benefit": 0.3733484189899246,
+          "treat_all": 0.37472367048738364,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.15,
+          "flagged_share": 0.9545454545454546,
+          "net_benefit": 0.3324496964865739,
+          "treat_all": 0.33794270992781794,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.2,
+          "flagged_share": 0.9090909090909091,
+          "net_benefit": 0.29583682758859436,
+          "treat_all": 0.29656412929830656,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.25,
+          "flagged_share": 0.8215488215488216,
+          "net_benefit": 0.2542153512765411,
+          "treat_all": 0.24966840458486037,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.3,
+          "flagged_share": 0.7323232323232324,
+          "net_benefit": 0.22135803986263483,
+          "treat_all": 0.1960732906266361,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.35,
+          "flagged_share": 0.6127946127946128,
+          "net_benefit": 0.1622793287803298,
+          "treat_all": 0.13423277452099275,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.4,
+          "flagged_share": 0.4983164983164983,
+          "net_benefit": 0.12928702005371148,
+          "treat_all": 0.06208550573107541,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.45,
+          "flagged_share": 0.3872053872053872,
+          "net_benefit": 0.095968574676058,
+          "treat_all": -0.023179448293372207,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.5,
+          "flagged_share": 0.265993265993266,
+          "net_benefit": 0.04810370499493083,
+          "treat_all": -0.12549739312270947,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.55,
+          "flagged_share": 0.1936026936026936,
+          "net_benefit": 0.032727430307500346,
+          "treat_all": -0.25055265902523294,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.6,
+          "flagged_share": 0.12289562289562289,
+          "net_benefit": 0.018706062456062406,
+          "treat_all": -0.40687174140338667,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.65,
+          "flagged_share": 0.07744107744107744,
+          "net_benefit": 0.0022847522847523256,
+          "treat_all": -0.607853418746728,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.7,
+          "flagged_share": 0.04208754208754209,
+          "net_benefit": -0.02405002405002409,
+          "treat_all": -0.8758289885378489,
+          "treat_none": 0.0
+        }
+      ],
+      "thresholds_evaluated": 14,
+      "thresholds_beating_treat_all": 10,
+      "thresholds_beating_treat_none": 13,
+      "thresholds_beating_both": 9,
+      "threshold_range_beating_both": [
+        0.25,
+        0.65
+      ],
+      "threshold_range_beating_treat_all": [
+        0.25,
+        0.7
+      ],
+      "predicted_spread": 0.446539737827899
+    },
+    "external_tcga_to_metabric": {
+      "label": "external (TCGA -> METABRIC)",
+      "horizon_months": 120.0,
+      "calibration": [
+        {
+          "bin": 0,
+          "n": 396,
+          "n_events": 197,
+          "predicted_mean": 0.22843348085595702,
+          "observed": 0.36778031837083947,
+          "observed_low": 0.32027391885689094,
+          "observed_high": 0.41990800335772427
+        },
+        {
+          "bin": 1,
+          "n": 396,
+          "n_events": 211,
+          "predicted_mean": 0.358371088546669,
+          "observed": 0.34217017731338195,
+          "observed_low": 0.29595432946963673,
+          "observed_high": 0.39337419982370747
+        },
+        {
+          "bin": 2,
+          "n": 395,
+          "n_events": 228,
+          "predicted_mean": 0.46297727948498546,
+          "observed": 0.3792063651814247,
+          "observed_low": 0.33173319368346077,
+          "observed_high": 0.43102405704641866
+        },
+        {
+          "bin": 3,
+          "n": 396,
+          "n_events": 236,
+          "predicted_mean": 0.5866643792661441,
+          "observed": 0.41439785290495323,
+          "observed_low": 0.3656658786498812,
+          "observed_high": 0.46692196510327433
+        },
+        {
+          "bin": 4,
+          "n": 396,
+          "n_events": 271,
+          "predicted_mean": 0.8021649867144767,
+          "observed": 0.5330407577178573,
+          "observed_low": 0.48340978541374724,
+          "observed_high": 0.5843733638870756
+        }
+      ],
+      "net_benefit": [
+        {
+          "threshold": 0.05,
+          "flagged_share": 0.998989388580091,
+          "net_benefit": 0.37647795367063436,
+          "treat_all": 0.37638880084253606,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.1,
+          "flagged_share": 0.9954522486104093,
+          "net_benefit": 0.34062382741692293,
+          "treat_all": 0.341743734222677,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.15,
+          "flagged_share": 0.977766548762001,
+          "net_benefit": 0.29679354079719905,
+          "treat_all": 0.3030227774122462,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.2,
+          "flagged_share": 0.9434057604850935,
+          "net_benefit": 0.24620853606801987,
+          "treat_all": 0.2594617010005116,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.25,
+          "flagged_share": 0.8847902981303689,
+          "net_benefit": 0.1966659771471372,
+          "treat_all": 0.2100924810672124,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.3,
+          "flagged_share": 0.8069732187973724,
+          "net_benefit": 0.1362158302558965,
+          "treat_all": 0.1536705154291561,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.35,
+          "flagged_share": 0.7165234967155129,
+          "net_benefit": 0.08341835431955953,
+          "treat_all": 0.08856824738524505,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.4,
+          "flagged_share": 0.620010106114199,
+          "net_benefit": 0.04208524871316414,
+          "treat_all": 0.012615601334015458,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.45,
+          "flagged_share": 0.5245073269327943,
+          "net_benefit": 0.003592972608613704,
+          "treat_all": -0.07714661672652856,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.5,
+          "flagged_share": 0.426478019201617,
+          "net_benefit": -0.01893512791142652,
+          "treat_all": -0.18486127839918143,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.55,
+          "flagged_share": 0.3431025770591208,
+          "net_benefit": -0.04892564241450851,
+          "treat_all": -0.3165125315546462,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.6,
+          "flagged_share": 0.2809499747347145,
+          "net_benefit": -0.0642887436377683,
+          "treat_all": -0.4810765979989766,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.65,
+          "flagged_share": 0.21728145528044468,
+          "net_benefit": -0.07367548096434928,
+          "treat_all": -0.6926589691416879,
+          "treat_none": 0.0
+        },
+        {
+          "threshold": 0.7,
+          "flagged_share": 0.1662455785750379,
+          "net_benefit": -0.08625076331430764,
+          "treat_all": -0.9747687973319689,
+          "treat_none": 0.0
+        }
+      ],
+      "thresholds_evaluated": 14,
+      "thresholds_beating_treat_all": 8,
+      "thresholds_beating_treat_none": 9,
+      "thresholds_beating_both": 3,
+      "threshold_range_beating_both": [
+        0.05,
+        0.45
+      ],
+      "threshold_range_beating_treat_all": [
+        0.05,
+        0.7
+      ],
+      "predicted_spread": 0.5737315058585196
+    }
+  }
+}

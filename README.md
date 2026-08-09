@@ -69,6 +69,79 @@ prediction was: what inflates these numbers is the analysis protocol, not the
 batch. The site-stratified arm stays in the repository as the control that
 found nothing.
 
+## External validation, the step everyone treats as the hard test, costs nothing
+
+Both directions, 100-gene signature, intervals from resampling patients in the
+evaluation cohort.
+
+| | Internal honest | External, native scale | External, cohort z-score |
+|---|---|---|---|
+| TCGA → METABRIC | 0.599 | 0.546 [0.528, 0.564] | 0.560 [0.542, 0.578] |
+| METABRIC → TCGA | 0.614 | **0.666** [0.613, 0.716] | 0.644 [0.587, 0.695] |
+
+![External validation in both directions](reports/figures/03-external-light.png)
+
+Training on the better-powered cohort and validating externally scores
+**higher** than that cohort's own honest internal number. Nothing about this
+is a triumph, and the reason is the second finding: **a C-index is not
+portable between cohorts.** TCGA has 14.1% events and 28 months of median
+follow-up, METABRIC has 57.8% and 116 months. Concordance is computed over the
+pairs the censoring lets you compare, and those are different pairs in the two
+cohorts. An external validation that reports one number and calls it better or
+worse than the internal one is comparing two different quantities.
+
+**Cross-platform normalisation is worth between 0.001 and 0.022.** RSEM counts
+and microarray intensities share no scale, and correcting for that changes the
+ranking almost not at all, because concordance only sees order. This is the
+second thing that looked like the obvious problem and was not.
+
+**Longer signatures transfer worse.** TCGA → METABRIC scores 0.580 at 50 genes
+and 0.560 at 100, reversing the within-cohort direction. The extra fifty genes
+are fitted to one platform.
+
+## Calibration is what did not survive
+
+Discrimination held up externally. The probabilities did not.
+
+![Calibration](reports/figures/04-calibration-light.png)
+
+Quintiles of predicted 10-year risk against Kaplan-Meier observed risk in
+METABRIC. The internal model tracks the diagonal: predicted 0.195 to 0.641
+against observed 0.240 to 0.621. The external model predicts **0.802** in its
+top quintile where the observed risk is **0.533** [0.483, 0.584], and 0.228 in
+its bottom quintile where the observed risk is 0.368. It is over-confident at
+both ends, and its middle three quintiles are indistinguishable from each
+other.
+
+A C-index of 0.560 reads as a modest but successful external validation. The
+same model would tell a patient in its top fifth that they have an 80% chance
+of dying within ten years when the figure is 53%.
+
+### And does acting on it beat what a clinic can already do?
+
+![Decision curve](reports/figures/05-decision-curve-light.png)
+
+Net benefit against the two free options: treat everyone, or treat nobody. The
+bar is beating **both**, because past a high enough threshold treating
+everyone becomes actively harmful and a model can "win" there while its own
+net benefit is negative.
+
+| Model | Beats treat-all | Beats both | Useful threshold range |
+|---|---|---|---|
+| internal (METABRIC held out) | 10 / 14 | **9 / 14** | 0.25 to 0.65 |
+| external (TCGA → METABRIC) | 8 / 14 | **3 / 14** | 0.05 to 0.45 |
+
+## More events did not buy discrimination
+
+METABRIC has 7.6 times TCGA's events. Its honest internal C-index is 0.614
+against TCGA's 0.599: **0.015 for 992 extra deaths.**
+
+That does not rescue the small cohort. It relocates the problem. TCGA's 151
+events make any single estimate wildly uncertain, which is a real defect. But
+the ceiling both cohorts run into is not sample size, and no amount of extra
+patients was going to lift a 100-gene expression signature much above 0.61 on
+overall survival here.
+
 ## Why the numbers are so easy to believe
 
 TCGA breast cancer carries **151 deaths in 1069 patients**. At the usual ten
@@ -146,15 +219,13 @@ than a 404, which looks like a network fault and is not. The working host is
 
 ## Still to build
 
-- External validation in both directions, TCGA to METABRIC and back, with the
-  cross-platform normalisation stated and its cost reported separately from
-  the overfitting cost
-- Calibration curves. Discrimination is not usability: a model at 0.60 with
-  badly calibrated probabilities is not a model anyone can act on, and
-  calibration is what most papers omit
-- Decision curve analysis, so the conclusion lands as "over this threshold
-  range the model beats treating everyone" rather than as a statistic
-- A reusable validation protocol and a TRIPOD-aligned checklist
+- A reusable validation protocol and a TRIPOD-aligned checklist, so the
+  findings arrive as something to run rather than something to read
+- Clinical covariates as a baseline. Stage, grade and nodal status are free,
+  and a signature that does not beat them has not earned a sequencing bill
+- A second disease. Every conclusion here is breast cancer and overall
+  survival, and the event shortage that drives the first finding is specific
+  to TCGA BRCA
 
 ## Data
 

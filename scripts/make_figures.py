@@ -191,14 +191,159 @@ def figure_random(data, theme_name, size="100"):
     return save(fig, "02-random-signatures", theme_name)
 
 
+
+
+DIRECTION_LABELS = {
+    "tcga_to_metabric": "TCGA \u2192 METABRIC",
+    "metabric_to_tcga": "METABRIC \u2192 TCGA",
+}
+
+
+def figure_external(data, theme_name):
+    """Internal honest line against the external number, both directions."""
+    theme = THEMES[theme_name]
+    sizes = data["signature_sizes"]
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 4.4), sharey=True)
+
+    for ax, (direction, label) in zip(axes, DIRECTION_LABELS.items()):
+        style(ax, theme)
+        ax.grid(axis="x", visible=False)
+        train_cohort = direction.split("_to_")[0]
+        positions = list(range(len(sizes)))
+
+        internal = [data["internal"][train_cohort][str(k)]["mean"] for k in sizes]
+        ax.plot(
+            positions, internal, "o--", color=theme["series"][2], lw=2,
+            label=f"internal honest ({train_cohort.upper()})", zorder=3,
+        )
+
+        for j, rescale in enumerate(("train", "cohort")):
+            points = [data["external"][direction][str(k)][rescale] for k in sizes]
+            xs = [p + (j - 0.5) * 0.10 for p in positions]
+            ax.errorbar(
+                xs, [e["point"] for e in points],
+                yerr=[
+                    [e["point"] - e["ci_low"] for e in points],
+                    [e["ci_high"] - e["point"] for e in points],
+                ],
+                fmt="o-", color=theme["series"][j], lw=2, capsize=3,
+                elinewidth=1.4, markersize=6, zorder=4 + j,
+                label="external, native scale" if rescale == "train"
+                else "external, cohort z-score",
+            )
+
+        ax.axhline(0.5, color=theme["muted"], ls=":", lw=1.2, zorder=1)
+        ax.set_xticks(positions)
+        ax.set_xticklabels([str(k) for k in sizes])
+        ax.set_xlim(-0.4, len(sizes) - 0.6)
+        ax.set_xlabel("genes in the signature")
+        titled(ax, label, theme)
+        ax.legend(frameon=False, fontsize=8, loc="lower left")
+        finish(ax, theme)
+
+    axes[0].set_ylabel("C-index")
+    finish(axes[0], theme)
+    fig.suptitle(
+        "External validation costs nothing here, in either direction",
+        color=theme["fg"], fontsize=12, x=0.02, ha="left", y=1.04,
+    )
+    return save(fig, "03-external", theme_name)
+
+
+def figure_calibration(data, theme_name):
+    """Predicted against observed risk at the horizon, both models."""
+    theme = THEMES[theme_name]
+    fig, ax = plt.subplots(figsize=(6.4, 5.6))
+    style(ax, theme)
+    horizon = data["horizon_months"]
+
+    ax.plot([0, 1], [0, 1], ls=":", color=theme["muted"], lw=1.4, zorder=1)
+    ax.annotate(
+        "perfect calibration", (0.72, 0.72), rotation=45, color=theme["muted"],
+        fontsize=9, ha="center", va="bottom",
+    )
+
+    for i, (key, model) in enumerate(data["models"].items()):
+        bins = model["calibration"]
+        x = [b["predicted_mean"] for b in bins]
+        y = [b["observed"] for b in bins]
+        lo = [b["observed"] - b["observed_low"] for b in bins]
+        hi = [b["observed_high"] - b["observed"] for b in bins]
+        ax.errorbar(
+            x, y, yerr=[lo, hi], fmt="o-", lw=2, capsize=3, elinewidth=1.4,
+            color=theme["series"][0 if "external" in key else 2],
+            label=model["label"], zorder=3 + i,
+        )
+
+    ax.set_xlim(0.1, 0.9)
+    ax.set_ylim(0.1, 0.9)
+    ax.set_aspect("equal")
+    ax.set_xlabel(f"predicted risk of death by {horizon:.0f} months")
+    ax.set_ylabel("observed (Kaplan-Meier)")
+    titled(
+        ax,
+        "The external model ranks, but its probabilities are wrong\n"
+        "quintiles of predicted risk, METABRIC",
+        theme,
+    )
+    ax.legend(frameon=False, fontsize=9, loc="upper left")
+    finish(ax, theme)
+    return save(fig, "04-calibration", theme_name)
+
+
+def figure_decision_curve(data, theme_name):
+    """Net benefit against the two things a clinic can already do."""
+    theme = THEMES[theme_name]
+    fig, ax = plt.subplots(figsize=(7.2, 4.6))
+    style(ax, theme)
+    horizon = data["horizon_months"]
+
+    first = next(iter(data["models"].values()))["net_benefit"]
+    ax.plot(
+        [r["threshold"] for r in first], [r["treat_all"] for r in first],
+        color=theme["muted"], lw=1.8, ls="--", label="treat everyone", zorder=2,
+    )
+    ax.axhline(0.0, color=theme["muted"], lw=1.2, ls=":", zorder=1)
+    ax.annotate(
+        "treat nobody", (0.06, 0), xytext=(0, 5), textcoords="offset points",
+        color=theme["muted"], fontsize=9,
+    )
+
+    for i, (key, model) in enumerate(data["models"].items()):
+        rows = model["net_benefit"]
+        ax.plot(
+            [r["threshold"] for r in rows], [r["net_benefit"] for r in rows],
+            "o-", markersize=4, lw=2, zorder=4 + i,
+            color=theme["series"][0 if "external" in key else 2],
+            label=model["label"],
+        )
+
+    ax.set_xlabel("threshold probability at which a patient would be treated")
+    ax.set_ylabel(f"net benefit at {horizon:.0f} months")
+    titled(
+        ax,
+        "Does acting on the model beat treating everyone?\n"
+        "METABRIC, 100-gene signature",
+        theme,
+    )
+    ax.legend(frameon=False, fontsize=9, loc="upper right")
+    finish(ax, theme)
+    return save(fig, "05-decision-curve", theme_name)
+
+
 def main() -> None:
     protocols = json.loads((REPORTS / "01_protocols.json").read_text())
     random_data = json.loads((REPORTS / "02_random_signatures.json").read_text())
+    external = json.loads((REPORTS / "03_external.json").read_text())
+    clinical = json.loads((REPORTS / "04_clinical_utility.json").read_text())
 
     written = []
     for theme_name in THEMES:
         written.append(figure_protocols(protocols, theme_name))
         written.append(figure_random(random_data, theme_name))
+        written.append(figure_external(external, theme_name))
+        written.append(figure_calibration(clinical, theme_name))
+        written.append(figure_decision_curve(clinical, theme_name))
     for path in written:
         print(f"wrote {path.relative_to(ROOT)}")
 
