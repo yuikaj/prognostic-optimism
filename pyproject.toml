@@ -1,0 +1,16 @@
+[project]
+name = "prognostic-optimism"
+version = "0.1.0"
+description = "How much of a published prognostic C-index is optimism?"
+requires-python = ">=3.9"
+dependencies = ["numpy", "pandas", "scipy", "scikit-learn", "lifelines", "pyarrow"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["prognostic*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
