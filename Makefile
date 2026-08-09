@@ -1,6 +1,6 @@
 PY := .venv/bin/python
 
-.PHONY: help install data test describe protocols all clean
+.PHONY: help install data test describe protocols random figures all clean
 
 help:
 	@echo "  make install    create .venv and install the package"
@@ -8,7 +8,9 @@ help:
 	@echo "  make test       run the test suite"
 	@echo "  make describe   cohort summary -> reports/00_cohorts.json"
 	@echo "  make protocols  four-protocol comparison -> reports/01_protocols.json"
-	@echo "  make all        describe + protocols"
+	@echo "  make random     random-signature null -> reports/02_random_signatures.json"
+	@echo "  make figures    redraw every figure from the result files"
+	@echo "  make all        describe + protocols + random + figures"
 
 install:
 	python3.9 -m venv .venv
@@ -37,7 +39,13 @@ describe:
 protocols:
 	$(PY) scripts/01_protocols.py
 
-all: describe protocols
+random:
+	$(PY) scripts/02_random_signatures.py
+
+figures:
+	$(PY) scripts/make_figures.py
+
+all: describe protocols random figures
 
 clean:
 	rm -rf data/interim data/processed

@@ -115,6 +115,9 @@ def main() -> None:
             "random_above_half": float((null > 0.5).mean()),
             "fraction_random_matching_selected": beaten,
             "n_random_total": int(len(null)),
+            # The whole distribution, not just its summary: the histogram in
+            # the figures is drawn from this, and a summary cannot be redrawn.
+            "values": [round(float(v), 4) for v in null],
         }
         print(
             f"  k={size:3d}  selected {chosen:.3f} | random {null.mean():.3f} "
