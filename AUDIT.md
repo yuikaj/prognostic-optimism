@@ -1,6 +1,6 @@
 # Reporting audit: 100-gene signature, TCGA development, METABRIC external validation
 
-3 pass, **8 flagged**, 1 not assessable, of 12 items.
+3 pass, **9 flagged**, 0 not assessable, of 12 items.
 
 Verdicts are computed from the analysis, not asserted by its author. An item with no evidence behind it is never a pass.
 
@@ -16,7 +16,7 @@ Verdicts are computed from the analysis, not asserted by its author. An item wit
 | R1 | Performance | Is the reporting horizon within the follow-up? | PASS | 120 of 192 months supported |
 | R2 | Performance | Are the predicted probabilities calibrated? | **FLAG** | worst bin off by 0.269 |
 | U1 | Usefulness | Does acting on the model beat treating everyone and treating nobody? | PASS | 3 of 14 thresholds |
-| U2 | Usefulness | Does it beat the predictors that are already free? | _not assessable_ | -- |
+| U2 | Usefulness | Does it beat the predictors that are already free? | **FLAG** | no |
 | E1 | External validation | Are the two cohorts comparable enough to compare a C-index across? | **FLAG** | event rates differ by 43.6% |
 
 ## Notes
@@ -40,8 +40,6 @@ Verdicts are computed from the analysis, not asserted by its author. An item wit
 **R2** (**FLAG**) Largest absolute gap between predicted and Kaplan-Meier observed risk across bins of predicted risk.
 
 **U1** (PASS) Counted only where net benefit exceeds both free alternatives.
-
-**U2** (_not assessable_) Stage, grade and nodal status cost nothing. A molecular model that does not beat them has not earned the assay.
 
 **E1** (**FLAG**) Concordance is computed over the pairs censoring leaves comparable. Different censoring, different pairs, different quantity. An external number above the internal one may say nothing about the model.
 

@@ -32,6 +32,7 @@ def main() -> None:
     random_sig = load("02_random_signatures.json")
     external = load("03_external.json")
     clinical = load("04_clinical_utility.json")
+    baseline = load("06_clinical_baseline.json")
 
     tcga = next(c for c in cohorts["cohorts"] if c["cohort"] == "tcga")
     metabric = next(c for c in cohorts["cohorts"] if c["cohort"] == "metabric")
@@ -71,10 +72,13 @@ def main() -> None:
         thresholds_evaluated=external_model["thresholds_evaluated"],
         development_event_rate=tcga["event_rate"],
         external_event_rate=metabric["event_rate"],
-        # Left unset on purpose. Stage, grade and nodal status have not been
-        # run as a baseline here, so the checklist flags its own project
-        # rather than passing an item nobody measured.
-        beats_clinical_baseline=None,
+        # Measured, not asserted: the signature is compared with the free
+        # clinical variables on the same repeated splits, and the item asks
+        # whether adding it to them buys anything. An interval touching zero
+        # is not a purchase.
+        beats_clinical_baseline=baseline["cohorts"]["tcga"]["contrasts"][
+            "combined_minus_clinical"
+        ]["excludes_zero"],
     )
 
     checks = audit(evidence)

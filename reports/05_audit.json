@@ -3,8 +3,8 @@
   "summary": {
     "n_items": 12,
     "n_pass": 3,
-    "n_flag": 8,
-    "n_not_assessable": 1,
+    "n_flag": 9,
+    "n_not_assessable": 0,
     "flagged": [
       "S1",
       "S2",
@@ -13,11 +13,10 @@
       "A3",
       "F1",
       "R2",
+      "U2",
       "E1"
     ],
-    "not_assessable": [
-      "U2"
-    ]
+    "not_assessable": []
   },
   "checks": [
     {
@@ -104,9 +103,9 @@
       "item": "U2",
       "topic": "Usefulness",
       "question": "Does it beat the predictors that are already free?",
-      "verdict": "not assessable",
-      "value": null,
-      "detail": "Stage, grade and nodal status cost nothing. A molecular model that does not beat them has not earned the assay."
+      "verdict": "flag",
+      "value": "no",
+      "detail": ""
     },
     {
       "item": "E1",
@@ -139,6 +138,6 @@
     "thresholds_evaluated": 14,
     "external_event_rate": 0.5775644264780192,
     "development_event_rate": 0.1412535079513564,
-    "beats_clinical_baseline": null
+    "beats_clinical_baseline": false
   }
 }
