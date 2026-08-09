@@ -331,11 +331,121 @@ def figure_decision_curve(data, theme_name):
     return save(fig, "05-decision-curve", theme_name)
 
 
+ARM_LABELS = {
+    "clinical": "clinical variables (free)",
+    "npi": "Nottingham index (free)",
+    "signature": "100-gene signature",
+    "combined": "clinical + signature",
+}
+
+
+def figure_baseline(data, theme_name):
+    """Each arm against the free clinical variables, on the same splits."""
+    theme = THEMES[theme_name]
+    cohorts = list(data["cohorts"])
+    fig, axes = plt.subplots(
+        1, len(cohorts), figsize=(11.0, 4.2), sharex=True
+    )
+    fig.subplots_adjust(wspace=0.55)
+
+    for ax, name in zip(axes, cohorts):
+        style(ax, theme)
+        ax.grid(axis="y", visible=False)
+        ax.grid(axis="x", color=theme["grid"], linewidth=0.8, zorder=0)
+        arms = data["cohorts"][name]["arms"]
+        order = [a for a in ARM_LABELS if a in arms]
+        colours = {
+            "clinical": theme["series"][3],
+            "npi": theme["muted"],
+            "signature": theme["series"][0],
+            "combined": theme["series"][2],
+        }
+        for i, arm in enumerate(order):
+            entry = arms[arm]
+            ax.errorbar(
+                [entry["mean"]], [i],
+                xerr=[[entry["mean"] - entry["p2.5"]], [entry["p97.5"] - entry["mean"]]],
+                fmt="o", color=colours[arm], capsize=3, elinewidth=1.4,
+                markersize=7, zorder=3,
+            )
+            ax.text(
+                entry["mean"], i + 0.28, f"{entry['mean']:.3f}",
+                color=theme["fg"], fontsize=9, ha="center",
+            )
+        ax.axvline(0.5, color=theme["muted"], ls=":", lw=1.2, zorder=1)
+        ax.set_yticks(range(len(order)))
+        ax.set_yticklabels([ARM_LABELS[a] for a in order], fontsize=9)
+        ax.set_ylim(-0.6, len(order) - 0.3)
+        ax.invert_yaxis()
+        ax.set_xlabel("C-index")
+        contrast = data["cohorts"][name]["contrasts"]["combined_minus_clinical"]
+        titled(ax, name.upper(), theme)
+        ax.annotate(
+            "signature added to clinical:\n"
+            f"{contrast['mean']:+.3f} "
+            f"[{contrast['p2.5']:+.3f}, {contrast['p97.5']:+.3f}]",
+            xy=(0.02, 0.04), xycoords="axes fraction", fontsize=9,
+            color=theme["fg"], va="bottom",
+        )
+        finish(ax, theme)
+
+    fig.suptitle(
+        "The free clinical variables win, and the signature adds nothing to them",
+        color=theme["fg"], fontsize=12, x=0.02, ha="left", y=1.06,
+    )
+    return save(fig, "06-clinical-baseline", theme_name)
+
+
+def figure_two_diseases(per_disease, theme_name):
+    """The same four protocols in two cancers."""
+    theme = THEMES[theme_name]
+    fig, axes = plt.subplots(1, 2, figsize=(9.8, 4.4), sharey=True)
+
+    for ax, (label, data) in zip(axes, per_disease.items()):
+        style(ax, theme)
+        ax.grid(axis="x", visible=False)
+        sizes = data["signature_sizes"]
+        positions = list(range(len(sizes)))
+        for i, (name, text) in enumerate(PROTOCOL_LABELS.items()):
+            per = data["protocols"][name]
+            ax.plot(
+                positions, [per[str(k)]["mean"] for k in sizes], "o-",
+                color=theme["series"][i], lw=2, markersize=5,
+                label=text if ax is axes[0] else None, zorder=3 + i,
+            )
+        ax.axhline(0.5, color=theme["muted"], ls=":", lw=1.2, zorder=1)
+        ax.set_xticks(positions)
+        ax.set_xticklabels([str(k) for k in sizes])
+        ax.set_xlabel("genes in the signature")
+        leak = (
+            data["protocols"]["selection_leak"]["100"]["mean"]
+            - data["protocols"]["honest_random"]["100"]["mean"]
+        )
+        titled(
+            ax,
+            f"{label}, {data['n_events']} events\n"
+            f"selection leak worth {leak:+.3f}",
+            theme,
+        )
+        finish(ax, theme)
+
+    axes[0].set_ylabel("C-index")
+    axes[0].legend(frameon=False, fontsize=8, loc="lower right")
+    finish(axes[0], theme)
+    fig.suptitle(
+        "Same protocols, second disease: the ladder survives, its size does not",
+        color=theme["fg"], fontsize=12, x=0.02, ha="left", y=1.04,
+    )
+    return save(fig, "07-two-diseases", theme_name)
+
+
 def main() -> None:
     protocols = json.loads((REPORTS / "01_protocols.json").read_text())
     random_data = json.loads((REPORTS / "02_random_signatures.json").read_text())
     external = json.loads((REPORTS / "03_external.json").read_text())
     clinical = json.loads((REPORTS / "04_clinical_utility.json").read_text())
+    baseline = json.loads((REPORTS / "06_clinical_baseline.json").read_text())
+    luad = json.loads((REPORTS / "01_protocols_luad.json").read_text())
 
     written = []
     for theme_name in THEMES:
@@ -344,6 +454,13 @@ def main() -> None:
         written.append(figure_external(external, theme_name))
         written.append(figure_calibration(clinical, theme_name))
         written.append(figure_decision_curve(clinical, theme_name))
+        written.append(figure_baseline(baseline, theme_name))
+        written.append(
+            figure_two_diseases(
+                {"Breast (TCGA BRCA)": protocols, "Lung (TCGA LUAD)": luad},
+                theme_name,
+            )
+        )
     for path in written:
         print(f"wrote {path.relative_to(ROOT)}")
 

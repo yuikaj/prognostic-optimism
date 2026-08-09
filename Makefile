@@ -1,6 +1,6 @@
 PY := .venv/bin/python
 
-.PHONY: help install data test describe protocols random external clinical audit figures all clean
+.PHONY: help install data test describe protocols random external clinical baseline luad audit figures all clean
 
 help:
 	@echo "  make install    create .venv and install the package"
@@ -11,6 +11,8 @@ help:
 	@echo "  make random     random-signature null -> reports/02_random_signatures.json"
 	@echo "  make external   both-direction external validation -> reports/03_external.json"
 	@echo "  make clinical   calibration + net benefit -> reports/04_clinical_utility.json"
+	@echo "  make baseline   signature vs the free clinical variables"
+	@echo "  make luad       repeat the protocol ladder in a second cancer"
 	@echo "  make audit      self-filling reporting checklist -> AUDIT.md"
 	@echo "  make figures    redraw every figure from the result files"
 	@echo "  make all        every experiment, then the figures"
@@ -51,13 +53,30 @@ external:
 clinical:
 	$(PY) scripts/04_clinical_utility.py
 
+baseline:
+	$(PY) scripts/06_clinical_baseline.py
+
+# The second disease needs its own download and its own cache; it is analysed
+# alone, on its own gene axis, so it is not part of the aligned pair.
+luad:
+	mkdir -p data/raw data/interim
+	cd data/raw && test -f luad_tcga_pan_can_atlas_2018.tar.gz || curl -sSL \
+	  -o luad_tcga_pan_can_atlas_2018.tar.gz \
+	  https://datahub.assets.cbioportal.org/luad_tcga_pan_can_atlas_2018.tar.gz
+	tar -xzf data/raw/luad_tcga_pan_can_atlas_2018.tar.gz -C data/interim \
+	  luad_tcga_pan_can_atlas_2018/data_mrna_seq_v2_rsem.txt \
+	  luad_tcga_pan_can_atlas_2018/data_clinical_patient.txt
+	$(PY) -c "from prognostic.data import cache_cohort; cache_cohort('luad')"
+	$(PY) scripts/01_protocols.py --cohort luad
+	$(PY) scripts/02_random_signatures.py --cohort luad
+
 audit:
 	$(PY) scripts/05_audit.py
 
 figures:
 	$(PY) scripts/make_figures.py
 
-all: describe protocols random external clinical audit figures
+all: describe protocols random external clinical baseline luad audit figures
 
 clean:
 	rm -rf data/interim data/processed

@@ -1,0 +1,30 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install pytest
+      # The cohorts are ~1GB and not redistributed, so the suite runs without
+      # them. Tests that need the real files skip themselves; everything that
+      # checks a parsing rule or a statistical identity uses fixtures and runs
+      # here, which is the part a regression would break silently.
+      - name: Test
+        run: pytest -q

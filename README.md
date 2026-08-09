@@ -131,6 +131,66 @@ net benefit is negative.
 | internal (METABRIC held out) | 10 / 14 | **9 / 14** | 0.25 to 0.65 |
 | external (TCGA → METABRIC) | 8 / 14 | **3 / 14** | 0.05 to 0.45 |
 
+## The variables already in the chart win
+
+Stage, grade, tumour size and nodal status are recorded before any sequencing
+happens. They cost nothing. Four arms, same honest protocol, same repeated
+splits, so the differences can be paired.
+
+![Clinical baseline](reports/figures/06-clinical-baseline-light.png)
+
+| | Clinical (free) | NPI (free) | 100-gene signature | Clinical + signature |
+|---|---|---|---|---|
+| TCGA | **0.728** | -- | 0.608 | 0.674 |
+| METABRIC | **0.656** | 0.635 | 0.617 | 0.667 |
+
+Paired per-split differences, which is where the answer is:
+
+| | Signature − clinical | Combined − clinical |
+|---|---|---|
+| TCGA | **−0.120** [−0.253, −0.026] | −0.053 [−0.149, +0.039] |
+| METABRIC | **−0.039** [−0.061, −0.010] | +0.011 [−0.006, +0.026] |
+
+**The signature loses to the free variables in both cohorts, and both
+intervals exclude zero.** Adding it on top of them buys nothing that can be
+established: −0.053 in one cohort, +0.011 in the other, both intervals
+straddling zero.
+
+In METABRIC it does not beat the **Nottingham Prognostic Index** either
+(−0.018 [−0.049, +0.007]), and NPI is one number computed from three
+measurements a pathologist already makes.
+
+Everything earlier in this README is about a number being inflated. This is
+the part that decides whether the model was worth building, and the answer is
+no, before any of the optimism is subtracted.
+
+## Second disease: the ladder survives, its size does not
+
+Every finding so far is breast cancer. Repeating the protocol comparison in
+lung adenocarcinoma (TCGA LUAD, 497 patients, 180 deaths, same platform and
+pipeline) separates what is about validation from what is about this disease.
+
+![Two diseases](reports/figures/07-two-diseases-light.png)
+
+| 100-gene signature | Breast | Lung |
+|---|---|---|
+| apparent | 0.829 | 0.777 |
+| split, screened on everything | 0.761 | 0.659 |
+| screened inside training only | 0.608 | 0.598 |
+| **selection leak** | **+0.153** | **+0.061** |
+| apparent − honest | +0.221 | +0.179 |
+
+**The ladder replicates and its rungs are differently spaced.** The leak is
+real in both and two and a half times larger in breast, so quoting 0.153 as a
+general correction factor would be exactly the sort of over-claim this project
+is about. What generalises is the ordering, not the magnitude.
+
+Two things repeat exactly. Site-stratified splitting again costs nothing
+(+0.005 in lung, −0.003 in breast). And in lung the honest score *falls* as
+the signature grows, 0.614 at ten genes to 0.598 at a hundred, while the
+apparent score climbs from 0.687 to 0.777. The extra ninety genes are pure
+optimism there, with no honest gain at all to offset them.
+
 ## More events did not buy discrimination
 
 METABRIC has 7.6 times TCGA's events. Its honest internal C-index is 0.614
@@ -218,7 +278,7 @@ Run on this project's own model, from this project's own result files:
 make audit     # -> AUDIT.md, reports/05_audit.json
 ```
 
-**3 pass, 8 flagged, 1 not assessable, of 12 items.** The full report is in
+**3 pass, 9 flagged, 0 not assessable, of 12 items.** The full report is in
 [AUDIT.md](AUDIT.md). Selected rows:
 
 | | Question | Verdict | Measured |
@@ -227,7 +287,7 @@ make audit     # -> AUDIT.md, reports/05_audit.json
 | A1 | Was selection repeated inside every resample? | **flag** | +0.153 C-index |
 | A3 | Does it beat a null model of the same size? | **flag** | 46.2% of random models match it |
 | R2 | Are the predicted probabilities calibrated? | **flag** | worst bin off by 0.269 |
-| U2 | Does it beat the predictors that are already free? | _not assessable_ | -- |
+| U2 | Does it beat the predictors that are already free? | **flag** | +0.011 [-0.006, +0.026] |
 | E1 | Are the cohorts comparable enough to compare a C-index? | **flag** | event rates differ by 43.6% |
 
 Two of those are worth pulling out.
@@ -238,10 +298,12 @@ applied to the predictors that survived selection. Applied instead to the
 degrees of freedom are actually spent, and counting only the survivors hides
 that.
 
-**U2 flags the project that wrote the checklist.** Stage, grade and nodal
-status cost nothing, they have not been run here as a baseline, and the audit
-says so rather than passing an item nobody measured. A self-audit that cannot
-fail its author is a press release.
+**U2 started as the item this project could not assess**, and stayed unpassed
+once it could. Until the clinical baseline existed the audit refused to tick
+it, because a self-audit that cannot fail its author is a press release. With
+the baseline measured it is a flag rather than a gap: adding the signature to
+the free variables is worth +0.011 [-0.006, +0.026], an interval that touches
+zero.
 
 The rules and their thresholds are the reusable part. `Evidence` is a flat set
 of numbers, so the checklist runs against an analysis this codebase never
@@ -252,7 +314,7 @@ touched.
 ```bash
 make install     # .venv, python 3.9
 make data        # ~1GB from cBioPortal, then builds the aligned cache
-make test        # 80 tests
+make test        # 96 tests
 make all         # every experiment, the audit, then the figures
 ```
 
@@ -269,11 +331,14 @@ than a 404, which looks like a network fault and is not. The working host is
 
 ## Still to build
 
-- Clinical covariates as a baseline. Stage, grade and nodal status are free,
-  and a signature that does not beat them has not earned a sequencing bill
-- A second disease. Every conclusion here is breast cancer and overall
-  survival, and the event shortage that drives the first finding is specific
-  to TCGA BRCA
+- A third and fourth disease, to turn two points into a range. Two cancers
+  show the same ordering with leaks of 0.153 and 0.061, which is enough to
+  say the ordering generalises and not enough to say what the magnitude
+  depends on
+- Endpoints other than overall survival, where the event shortage that drives
+  the first finding may not apply
+- Nested cross-validation alongside repeated splits, for a tighter point
+  estimate to sit next to the honest interval
 
 ## Data
 

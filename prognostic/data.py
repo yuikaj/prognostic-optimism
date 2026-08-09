@@ -41,6 +41,10 @@ COHORTS = {
     "tcga": {
         "dir": "brca_tcga_pan_can_atlas_2018",
         "expr": "data_mrna_seq_v2_rsem.txt",
+        # TCGA columns are sample barcodes, not patient ids, and carry the
+        # source site in their second field. Both facts drive parsing, so
+        # they are declared here rather than inferred from the cohort's name.
+        "tcga_barcodes": True,
         # RSEM values are counts on a linear scale spanning several orders of
         # magnitude; every downstream model assumes something roughly
         # symmetric, so they are log transformed on load.
@@ -49,10 +53,20 @@ COHORTS = {
     "metabric": {
         "dir": "brca_metabric",
         "expr": "data_mrna_illumina_microarray.txt",
+        "tcga_barcodes": False,
         # Microarray intensities are already log scale. Transforming again
         # would silently flatten the matrix rather than fail, which is why
         # `_check_scale` runs on every load.
         "log_transform": False,
+    },
+    # A second disease, to see whether the findings are about validation
+    # protocols or about breast cancer. Same platform and pipeline as the
+    # first cohort, which is what makes the comparison interpretable.
+    "luad": {
+        "dir": "luad_tcga_pan_can_atlas_2018",
+        "expr": "data_mrna_seq_v2_rsem.txt",
+        "tcga_barcodes": True,
+        "log_transform": True,
     },
 }
 
@@ -191,7 +205,7 @@ def _site_labels(name: str, sample_ids: pd.Index, clinical_path: Path) -> pd.Ser
     ignore both, which is how a model that has merely learned a batch effect
     passes internal validation.
     """
-    if name == "tcga":
+    if COHORTS[name]["tcga_barcodes"]:
         return pd.Series(
             [sid.split("-")[1] for sid in sample_ids], index=sample_ids, name="site"
         )
@@ -217,13 +231,17 @@ def load_cohort(name: str) -> Cohort:
     base = INTERIM / spec["dir"]
     expr = _read_expression(base / spec["expr"], spec["log_transform"])
 
-    if name == "tcga":
-        suffixes = {sid.rsplit("-", 1)[-1] for sid in expr.index}
-        if suffixes != {"01"}:
-            raise ValueError(f"tcga: expected only primary tumours, saw {suffixes}")
+    non_primary = 0
+    if spec["tcga_barcodes"]:
+        # Keep primary tumours only. A metastatic or normal sample changes
+        # what the model is predicting while barely moving its C-index, so
+        # the count is recorded rather than the mismatch merely tolerated.
+        primary = pd.Index([sid for sid in expr.index if sid.endswith("-01")])
+        non_primary = len(expr.index) - len(primary)
+        expr = expr.loc[primary]
         patients = pd.Index([sid.rsplit("-", 1)[0] for sid in expr.index])
         if patients.has_duplicates:
-            raise ValueError("tcga: a patient contributes more than one sample")
+            raise ValueError(f"{name}: a patient contributes more than one sample")
         expr.index = patients
         expr.index.name = "sample_id"
 
@@ -233,7 +251,7 @@ def load_cohort(name: str) -> Cohort:
     shared = expr.index.intersection(clinical.index)
     if len(shared) == 0:
         raise ValueError(f"{name}: expression and clinical share no ids")
-    dropped = len(expr.index) - len(shared)
+    dropped = len(expr.index) - len(shared) + non_primary
     expr = expr.loc[shared].sort_index()
     clinical = clinical.loc[shared].sort_index()
     clinical["site"] = _site_labels(name, clinical.index, clinical_path)
@@ -279,6 +297,28 @@ def cache_aligned() -> Path:
         )
         + "\n"
     )
+    return PROCESSED
+
+
+def cache_cohort(name: str) -> Path:
+    """Cache one cohort on its own gene axis.
+
+    `cache_aligned` exists to put the two breast cohorts on a shared axis for
+    cross-cohort work. A cohort analysed alone, like the second disease, needs
+    no such intersection and should not be silently restricted to another
+    study's genes.
+    """
+    PROCESSED.mkdir(parents=True, exist_ok=True)
+    cohort = load_cohort(name)
+    cohort.expr.to_parquet(PROCESSED / f"{cohort.name}_expr.parquet")
+    cohort.clinical.to_parquet(PROCESSED / f"{cohort.name}_clinical.parquet")
+
+    provenance_path = PROCESSED / "provenance.json"
+    provenance = (
+        json.loads(provenance_path.read_text()) if provenance_path.exists() else {}
+    )
+    provenance[cohort.name] = {"n_dropped_no_survival": cohort.n_dropped}
+    provenance_path.write_text(json.dumps(provenance, indent=2) + "\n")
     return PROCESSED
 
 

@@ -27,7 +27,15 @@ from prognostic import data as D
 from prognostic import protocols as P
 from prognostic.screening import rank_genes
 
-OUT = Path(__file__).resolve().parent.parent / "reports" / "02_random_signatures.json"
+REPORTS = Path(__file__).resolve().parent.parent / "reports"
+
+
+def out_path(cohort: str) -> Path:
+    """The first cohort keeps the bare filename that the figures read."""
+    suffix = "" if cohort == "tcga" else f"_{cohort}"
+    return REPORTS / f"02_random_signatures{suffix}.json"
+
+
 SIZES = (10, 50, 100)
 N_RANDOM = 100  # per split; 100 x 5 splits = 500 per length, which is
                 # what the committed results and the README report
@@ -127,9 +135,10 @@ def main() -> None:
             f"{beaten:.1%} match the selected one"
         )
 
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(results, indent=2) + "\n")
-    print(f"\nwrote {OUT.name}")
+    out = out_path(args.cohort)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(results, indent=2) + "\n")
+    print(f"\nwrote {out.name}")
 
 
 if __name__ == "__main__":

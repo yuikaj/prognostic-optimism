@@ -23,7 +23,15 @@ import numpy as np
 from prognostic import data as D
 from prognostic import protocols as P
 
-OUT = Path(__file__).resolve().parent.parent / "reports" / "01_protocols.json"
+REPORTS = Path(__file__).resolve().parent.parent / "reports"
+
+
+def out_path(cohort: str) -> Path:
+    """The first cohort keeps the bare filename that the figures read."""
+    suffix = "" if cohort == "tcga" else f"_{cohort}"
+    return REPORTS / f"01_protocols{suffix}.json"
+
+
 SIZES = (10, 50, 100)
 REPEATS = 25
 
@@ -101,9 +109,10 @@ def main() -> None:
         if name != "apparent"
     }
 
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(results, indent=2) + "\n")
-    print(f"\nwrote {OUT.name}")
+    out = out_path(args.cohort)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(results, indent=2) + "\n")
+    print(f"\nwrote {out.name}")
 
 
 if __name__ == "__main__":
