@@ -191,6 +191,21 @@ the signature grows, 0.614 at ten genes to 0.598 at a hundred, while the
 apparent score climbs from 0.687 to 0.777. The extra ninety genes are pure
 optimism there, with no honest gain at all to offset them.
 
+The null replicates too, and it sharpens into a pattern the breast cohort
+only hinted at. Share of random signatures matching the screened one:
+
+| Genes | Breast | Lung |
+|---|---|---|
+| 10 | 33.8% | **15.0%** |
+| 50 | 45.6% | 34.0% |
+| 100 | 46.2% | **50.6%** |
+
+**Selection buys something at ten genes and nothing at a hundred.** In lung at
+a hundred genes it is an even bet whether a randomly drawn signature beats the
+one chosen from 17,924 candidates, and 98% of random signatures clear a coin
+flip. Whatever a long expression signature is measuring, most of the
+transcriptome measures it too.
+
 ## More events did not buy discrimination
 
 METABRIC has 7.6 times TCGA's events. Its honest internal C-index is 0.614
