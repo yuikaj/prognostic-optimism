@@ -1,0 +1,175 @@
+{
+  "endpoint": "OS",
+  "shared_genes": 17134,
+  "cohorts": [
+    {
+      "cohort": "tcga",
+      "n_samples": 1069,
+      "n_genes": 17134,
+      "n_events": 151,
+      "event_rate": 0.1412535079513564,
+      "median_followup_months": 28.01065194,
+      "supported_predictors_at_10_epv": 15,
+      "sites": {
+        "n_total": 40,
+        "n_at_least_min": 16,
+        "min_n": 20,
+        "covered_samples": 980,
+        "event_rate_min": 0.0,
+        "event_rate_max": 0.5344827586206896,
+        "followup_months_min": 0.526021633,
+        "followup_months_max": 101.11122069999999,
+        "per_site": [
+          {
+            "site": "AN",
+            "n": 39,
+            "event_rate": 0.0,
+            "median_followup_months": 0.526021633
+          },
+          {
+            "site": "EW",
+            "n": 43,
+            "event_rate": 0.023255813953488372,
+            "median_followup_months": 22.81618832
+          },
+          {
+            "site": "A7",
+            "n": 42,
+            "event_rate": 0.023809523809523808,
+            "median_followup_months": 20.39977644
+          },
+          {
+            "site": "D8",
+            "n": 77,
+            "event_rate": 0.03896103896103896,
+            "median_followup_months": 16.50392872
+          },
+          {
+            "site": "C8",
+            "n": 45,
+            "event_rate": 0.044444444444444446,
+            "median_followup_months": 12.59164283
+          },
+          {
+            "site": "E2",
+            "n": 88,
+            "event_rate": 0.06818181818181818,
+            "median_followup_months": 34.273597005
+          },
+          {
+            "site": "A8",
+            "n": 70,
+            "event_rate": 0.08571428571428572,
+            "median_followup_months": 18.5093862
+          },
+          {
+            "site": "AO",
+            "n": 46,
+            "event_rate": 0.08695652173913043,
+            "median_followup_months": 61.610283725
+          },
+          {
+            "site": "OL",
+            "n": 23,
+            "event_rate": 0.08695652173913043,
+            "median_followup_months": 28.86543709
+          },
+          {
+            "site": "GM",
+            "n": 21,
+            "event_rate": 0.09523809523809523,
+            "median_followup_months": 75.02383536
+          },
+          {
+            "site": "E9",
+            "n": 62,
+            "event_rate": 0.0967741935483871,
+            "median_followup_months": 31.248972615
+          },
+          {
+            "site": "AC",
+            "n": 47,
+            "event_rate": 0.1276595744680851,
+            "median_followup_months": 19.331295
+          },
+          {
+            "site": "A2",
+            "n": 101,
+            "event_rate": 0.1485148514851485,
+            "median_followup_months": 39.64888056
+          },
+          {
+            "site": "AR",
+            "n": 68,
+            "event_rate": 0.16176470588235295,
+            "median_followup_months": 93.56609790499999
+          },
+          {
+            "site": "BH",
+            "n": 150,
+            "event_rate": 0.32,
+            "median_followup_months": 39.35299339
+          },
+          {
+            "site": "B6",
+            "n": 58,
+            "event_rate": 0.5344827586206896,
+            "median_followup_months": 101.11122069999999
+          }
+        ]
+      }
+    },
+    {
+      "cohort": "metabric",
+      "n_samples": 1979,
+      "n_genes": 17134,
+      "n_events": 1143,
+      "event_rate": 0.5775644264780192,
+      "median_followup_months": 116.466666666667,
+      "supported_predictors_at_10_epv": 114,
+      "sites": {
+        "n_total": 5,
+        "n_at_least_min": 5,
+        "min_n": 20,
+        "covered_samples": 1979,
+        "event_rate_min": 0.4346153846153846,
+        "event_rate_max": 0.6933158584534731,
+        "followup_months_min": 93.43333333333335,
+        "followup_months_max": 183.833333333333,
+        "per_site": [
+          {
+            "site": "1.0",
+            "n": 520,
+            "event_rate": 0.4346153846153846,
+            "median_followup_months": 93.43333333333335
+          },
+          {
+            "site": "2.0",
+            "n": 288,
+            "event_rate": 0.5173611111111112,
+            "median_followup_months": 183.833333333333
+          },
+          {
+            "site": "4.0",
+            "n": 238,
+            "event_rate": 0.5210084033613446,
+            "median_followup_months": 104.06666666666649
+          },
+          {
+            "site": "5.0",
+            "n": 170,
+            "event_rate": 0.6764705882352942,
+            "median_followup_months": 125.21666666666701
+          },
+          {
+            "site": "3.0",
+            "n": 763,
+            "event_rate": 0.6933158584534731,
+            "median_followup_months": 127.533333333333
+          }
+        ]
+      }
+    }
+  ],
+  "event_ratio_metabric_over_tcga": 7.57
+}
