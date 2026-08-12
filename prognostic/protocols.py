@@ -33,6 +33,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+from evalkit import REDRAW, bootstrap
 from lifelines import CoxPHFitter
 from lifelines.utils import concordance_index
 from sklearn.model_selection import GroupShuffleSplit, train_test_split
@@ -187,27 +188,41 @@ def bootstrap_c_index(
     other cohort is the test set, so the uncertainty that remains is which
     patients happen to be in it. Resampling patients with replacement is what
     estimates that, and without it two external numbers cannot be compared.
+
+    Resampling is ``evalkit``'s, which was extracted from this project and two
+    others. One thing changed on the way: the redraw below used to sit inside an
+    unbounded ``while True``, and on a cohort with no events at all that loop
+    cannot terminate. ``evalkit`` caps the redraws and reports that it could not
+    estimate, which is strictly better than hanging.
     """
-    rng = np.random.default_rng(seed)
-    n = len(time)
-    scores = np.empty(n_boot)
-    drawn = 0
-    for i in range(n_boot):
-        while True:
-            idx = rng.integers(0, n, size=n)
-            # A resample with no events has an undefined concordance; redraw
-            # rather than let it become a silent NaN in the percentile.
-            if event[idx].sum() > 0:
-                break
-        scores[i] = concordance_index(time[idx], -risk[idx], event[idx])
-        drawn += 1
+    risk = np.asarray(risk, dtype=float)
+    time = np.asarray(time)
+    event = np.asarray(event)
+
+    def c_index(rows: list) -> float:
+        idx = np.asarray(rows, dtype=int)
+        # A resample with no events has an undefined concordance; redraw rather
+        # than let it become a silent NaN in the percentile. Tested here rather
+        # than left to `concordance_index` to raise, so that the redraw fires on
+        # the same condition the published run used and the draws line up.
+        if event[idx].sum() == 0:
+            return float("nan")
+        return concordance_index(time[idx], -risk[idx], event[idx])
+
+    iv = bootstrap(
+        range(len(time)), c_index, n_boot=n_boot, seed=seed, on_degenerate=REDRAW,
+    )
     return {
-        "point": float(concordance_index(time, -risk, event)),
-        "ci_low": float(np.percentile(scores, 2.5)),
-        "ci_high": float(np.percentile(scores, 97.5)),
-        "n_boot": int(drawn),
-        "n_samples": int(n),
+        "point": iv.point,
+        "ci_low": iv.ci_low,
+        "ci_high": iv.ci_high,
+        # Successful draws, not requested ones. They coincide unless the cohort
+        # is so event-poor that resamples exhaust their redraws, and the whole
+        # reason to report it is to make that case visible.
+        "n_boot": iv.n_valid_boot,
+        "n_samples": iv.n_units,
         "n_events": int(event.sum()),
+        "verdict": iv.verdict(),
     }
 
 

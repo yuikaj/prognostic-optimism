@@ -35,8 +35,18 @@ data:
 	done
 	$(PY) -c "from prognostic.data import cache_aligned; print(cache_aligned())"
 
+# evalkit provides the clustered bootstrap, installed from the sibling checkout
+# rather than PyPI: the name there belongs to an unrelated project.
+install-evalkit:
+	$(PY) -m pip install -e ../evalkit
+
 test:
 	$(PY) -m pytest -q
+
+# Rebuilds the published external-validation intervals from the cohorts and
+# compares every field. CPU only, no downloads; about fifteen minutes.
+test-published:
+	$(PY) -m pytest -q -m slow
 
 describe:
 	$(PY) scripts/00_describe_cohorts.py
