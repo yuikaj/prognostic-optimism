@@ -94,7 +94,7 @@ def main() -> None:
             {
                 "title": title,
                 "summary": summary,
-                "checks": [vars(c) for c in checks],
+                "checks": [c.as_dict() for c in checks],
                 "evidence": {
                     k: list(v) if isinstance(v, tuple) else v
                     for k, v in vars(evidence).items()
