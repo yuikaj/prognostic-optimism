@@ -35,10 +35,10 @@ data:
 	done
 	$(PY) -c "from prognostic.data import cache_aligned; print(cache_aligned())"
 
-# evalkit provides the clustered bootstrap, installed from the sibling checkout
+# notproven provides the clustered bootstrap, installed from the sibling checkout
 # rather than PyPI: the name there belongs to an unrelated project.
-install-evalkit:
-	$(PY) -m pip install -e ../evalkit
+install-notproven:
+	$(PY) -m pip install -e ../notproven
 
 test:
 	$(PY) -m pytest -q

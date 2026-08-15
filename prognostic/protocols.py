@@ -33,7 +33,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
-from evalkit import REDRAW, bootstrap
+from notproven import REDRAW, bootstrap
 from lifelines import CoxPHFitter
 from lifelines.utils import concordance_index
 from sklearn.model_selection import GroupShuffleSplit, train_test_split
@@ -189,10 +189,10 @@ def bootstrap_c_index(
     patients happen to be in it. Resampling patients with replacement is what
     estimates that, and without it two external numbers cannot be compared.
 
-    Resampling is ``evalkit``'s, which was extracted from this project and two
+    Resampling is ``notproven``'s, which was extracted from this project and two
     others. One thing changed on the way: the redraw below used to sit inside an
     unbounded ``while True``, and on a cohort with no events at all that loop
-    cannot terminate. ``evalkit`` caps the redraws and reports that it could not
+    cannot terminate. ``notproven`` caps the redraws and reports that it could not
     estimate, which is strictly better than hanging.
     """
     risk = np.asarray(risk, dtype=float)

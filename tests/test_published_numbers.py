@@ -1,6 +1,6 @@
 """The published external-validation intervals, recomputed from the cohorts.
 
-`bootstrap_c_index` now delegates its resampling to `evalkit`, extracted from
+`bootstrap_c_index` now delegates its resampling to `notproven`, extracted from
 this project, `judge-audit` and `rag-evidence`. The extraction is only correct
 if this project still produces what it published, so the whole path is rebuilt
 here: load both cohorts, take the shared detected gene set, rank, fit, score the

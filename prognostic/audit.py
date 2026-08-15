@@ -29,7 +29,7 @@ conformance with the numbered statement. Read the guideline itself for that:
 Collins et al., Ann Intern Med 2015, and TRIPOD+AI, BMJ 2024.
 
 The machinery -- declare the evidence an item needs, compute a verdict only
-when all of it is there, refuse to guess otherwise -- moved to ``evalkit``,
+when all of it is there, refuse to guess otherwise -- moved to ``notproven``,
 where it sits alongside the same rule applied to confidence intervals: an
 interval that could not be estimated is reported as such rather than as a null
 result. What stays here is what is specific to prognostic modelling: the items,
@@ -41,7 +41,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from evalkit.checklist import (
+from notproven.checklist import (
     FLAG,
     NOT_ASSESSABLE,
     PASS,
@@ -57,7 +57,7 @@ __all__ = [
     "PASS", "FLAG", "UNKNOWN",
 ]
 
-#: Kept under its original name; ``evalkit`` spells it "not assessable".
+#: Kept under its original name; ``notproven`` spells it "not assessable".
 UNKNOWN = NOT_ASSESSABLE
 
 

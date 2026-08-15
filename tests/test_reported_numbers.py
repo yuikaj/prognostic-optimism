@@ -5,7 +5,7 @@ changes: an experiment is re-run, one number is updated, and a second number
 derived from it is not. Nothing errors. The stale figure is the right shape,
 sits in the right column, and is wrong.
 
-The check comes from ``rag-evidence`` by way of ``evalkit``, where it was
+The check comes from ``rag-evidence`` by way of ``notproven``, where it was
 extracted after this project and ``judge-audit`` turned out to need it too.
 
 Running it here found no wrong numbers and four unsourced ones: figures the
@@ -23,7 +23,7 @@ import json
 from pathlib import Path
 
 import pytest
-from evalkit import provenance
+from notproven import provenance
 
 ROOT = Path(__file__).resolve().parent.parent
 REPORTS = ROOT / "reports"
