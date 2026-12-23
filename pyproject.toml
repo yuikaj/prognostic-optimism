@@ -8,10 +8,11 @@ license-files = ["LICENSE"]
 authors = [{ name = "Wei Jiang" }]
 requires-python = ">=3.9"
 # Lower bounds are the versions the committed results were reproduced with on
-# Python 3.9. pandas 3 is supported and tested; pandas 4 is not yet released.
+# Python 3.9. pandas stays below 3 because current lifelines releases require it.
+# The data loading here handles both, so the bound can go once lifelines moves.
 dependencies = [
     "numpy>=2.0",
-    "pandas>=2.3,<4",
+    "pandas>=2.3,<3",
     "scipy>=1.13",
     "scikit-learn>=1.6",
     "lifelines>=0.30,<0.31",

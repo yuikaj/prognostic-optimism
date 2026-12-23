@@ -349,7 +349,7 @@ PYTHON=python3.12`. `make all` also downloads the lung cohort, about another
 1 GB. `make test-published` recomputes the external-validation intervals from
 the cohorts and compares every field with the committed file.
 
-Both pandas 2 and pandas 3 are supported. Every figure in this README with three
+pandas is held below 3 because lifelines requires it. Every figure in this README with three
 decimals is checked against `reports/*.json` by the test suite.
 
 cBioPortal's old `cbioportal-datahub.s3.amazonaws.com` paths return
