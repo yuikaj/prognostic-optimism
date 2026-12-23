@@ -1,7 +1,5 @@
 # Data is downloaded, not redistributed. See README for the fetch step.
-data/raw/
-data/interim/
-data/processed/
+data/
 
 .venv/
 __pycache__/
@@ -16,3 +14,6 @@ __pycache__/
 !.env.example
 venv/
 .ipynb_checkpoints/
+
+# Local working notes
+notes/
