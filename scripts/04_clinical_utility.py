@@ -1,26 +1,29 @@
 """Is the model calibrated, and does acting on it beat treating everyone?
 
-Both questions are asked on METABRIC. That is a choice forced by the data:
-calibration at a ten year horizon means nothing in a cohort whose median
-follow-up is 28 months, and Kaplan-Meier will return a number regardless.
-TCGA supports 66 months of follow-up at a fifth still at risk, so the
-statement made here could not be made there at all, and that limit is
-recorded in the results rather than left implied.
+Both questions are asked on METABRIC, at a horizon that every cohort involved
+can support. Two cohorts limit it: the one the model was trained on, because a
+baseline hazard cannot be learned past the follow-up, and the one it is
+evaluated on, because the observed risk cannot be checked past it. "Supported"
+means at least a fifth of the cohort is still at risk. TCGA supports 66 months
+and METABRIC 192, so a TCGA-trained model can be assessed at five years and
+not at ten.
 
-The horizon itself is proposed by convention and vetoed by the data: ten
-years, falling back to five, whichever the evaluation cohort supports.
-Letting the data choose outright would pick 192 months, a horizon no clinic
-states a risk in.
+  primary     60 months, both models
+  secondary   120 months. Supported for the model trained inside METABRIC. For
+              the TCGA-trained model it is an extrapolation, and the results
+              file says so in `extrapolates_training_follow_up`
+
+The primary horizon was changed after the fact. The analysis was first run at
+120 months, checked against the evaluation cohort's follow-up only. Sixty
+months became primary once the training cohort's limit was noticed, with the
+120-month results already known. It was not a pre-planned choice.
 
 Two models are assessed:
 
   internal   trained on 70% of METABRIC, screened inside that 70%, evaluated
-             on the held-out 30%. The honest within-cohort model
+             on the held-out 30%. One split (seed 0), not repeated
   external   trained on all of TCGA and applied to METABRIC with the
              evaluation cohort's own scaling, since the platforms differ
-
-If the internal model is miscalibrated, the external one has no chance, and
-that ordering is the point of running both.
 """
 
 from __future__ import annotations
@@ -41,29 +44,33 @@ SIZE = 100
 N_BINS = 5
 THRESHOLDS = np.round(np.arange(0.05, 0.71, 0.05), 2)
 
-# Convention proposes, the follow-up vetoes. Ten and five years are the
-# horizons breast cancer prognosis is discussed in; the longest one the
-# evaluation cohort can actually support is the one used. Taking the latest
-# horizon the data allows instead would pick 192 months here, which is a
-# number no clinic states a risk in and sits deep in the sparse tail.
+# The longest conventional horizon that both training cohorts support is
+# primary; the other is kept as a labelled secondary analysis.
 HORIZON_CANDIDATES = (120.0, 60.0)
 
 
-def assess(predicted, time, event, horizon, label):
+def beating_both(curve):
+    """Thresholds where the model beats treating everyone *and* nobody.
+
+    Beating treat-all is not the bar. Past a high enough threshold treating
+    everyone becomes actively harmful, and a model can "win" there while its
+    own net benefit is negative, meaning it loses to doing nothing.
+    """
+    return curve[
+        (curve["net_benefit"] > curve["treat_all"] + 1e-9)
+        & (curve["net_benefit"] > 1e-9)
+    ]
+
+
+def assess(predicted, time, event, horizon, label, trained_on, train_time, limit):
     bins = C.calibration_bins(predicted, time, event, horizon, n_bins=N_BINS)
     curve = C.net_benefit(predicted, time, event, horizon, THRESHOLDS)
 
     usable = curve.dropna(subset=["net_benefit"])
     wins = usable[usable["net_benefit"] > usable["treat_all"] + 1e-9]
     beats_none = usable[usable["net_benefit"] > 1e-9]
-    # Beating treat-all is not the bar. Past a high enough threshold treating
-    # everyone becomes actively harmful, and a model can "win" there while its
-    # own net benefit is negative, meaning it loses to doing nothing. The
-    # thresholds that count are the ones where it beats both.
-    wins_both = usable[
-        (usable["net_benefit"] > usable["treat_all"] + 1e-9)
-        & (usable["net_benefit"] > 1e-9)
-    ]
+    wins_both = beating_both(usable)
+    margin = wins_both["net_benefit"] - wins_both["treat_all"].clip(lower=0.0)
 
     print(
         f"  {label:26s} horizon {horizon:.0f} mo | "
@@ -77,22 +84,21 @@ def assess(predicted, time, event, horizon, label):
     return {
         "label": label,
         "horizon_months": float(horizon),
+        "trained_on": trained_on,
+        "training_max_supportable_months": float(limit),
+        "training_share_at_risk_at_horizon": float((train_time >= horizon).mean()),
+        "extrapolates_training_follow_up": bool(horizon > limit),
+        "worst_bin_error": float((bins["predicted_mean"] - bins["observed"]).abs().max()),
         "calibration": bins.to_dict(orient="records"),
         "net_benefit": curve.to_dict(orient="records"),
         "thresholds_evaluated": int(len(usable)),
         "thresholds_beating_treat_all": int(len(wins)),
         "thresholds_beating_treat_none": int(len(beats_none)),
         "thresholds_beating_both": int(len(wins_both)),
-        "threshold_range_beating_both": (
-            [float(wins_both["threshold"].min()), float(wins_both["threshold"].max())]
-            if len(wins_both)
-            else None
-        ),
-        "threshold_range_beating_treat_all": (
-            [float(wins["threshold"].min()), float(wins["threshold"].max())]
-            if len(wins)
-            else None
-        ),
+        # Listed one by one rather than as a range: the winning thresholds
+        # need not be next to each other, and a range would hide the gaps.
+        "which_thresholds_beat_both": [float(p) for p in wins_both["threshold"]],
+        "largest_gain_over_both": float(margin.max()) if len(margin) else 0.0,
         # A model whose predictions are all in one place cannot support a
         # decision even if every bin happens to land on the diagonal.
         "predicted_spread": float(
@@ -117,18 +123,17 @@ def main() -> None:
     tcga_limit = C.usable_horizon(
         tcga.clinical["time"].to_numpy(), tcga.clinical["event"].to_numpy()
     )
-    supported = [h for h in HORIZON_CANDIDATES if h <= m_limit]
+    supported = [h for h in HORIZON_CANDIDATES if h <= min(m_limit, tcga_limit)]
     if not supported:
         raise SystemExit(
-            f"METABRIC follow-up supports only {m_limit:.0f} months, "
-            f"short of every candidate horizon {HORIZON_CANDIDATES}"
+            f"follow-up supports {tcga_limit:.0f} months in TCGA and "
+            f"{m_limit:.0f} in METABRIC, short of every candidate horizon"
         )
-    horizon = supported[0]
+    horizon = max(supported)
+    secondary = [h for h in HORIZON_CANDIDATES if h != horizon and h <= m_limit]
     print(
-        f"horizon {horizon:.0f} months (METABRIC supports up to {m_limit:.0f}). "
-        f"TCGA supports {tcga_limit:.0f}, so the same statement could not be "
-        f"made there: {[h for h in HORIZON_CANDIDATES if h > tcga_limit]} "
-        "months is out of reach"
+        f"primary horizon {horizon:.0f} months (TCGA supports {tcga_limit:.0f}, "
+        f"METABRIC {m_limit:.0f}); secondary {secondary}"
     )
 
     results = {
@@ -137,11 +142,16 @@ def main() -> None:
         "n_genes": int(len(genes)),
         "evaluation_cohort": "metabric",
         "horizon_months": float(horizon),
+        "horizon_note": (
+            "Chosen after the 120-month results were known, when the training "
+            "cohort's follow-up was found not to support them. Not pre-planned."
+        ),
         "metabric_max_supportable_months": float(m_limit),
         "tcga_max_supportable_months": float(tcga_limit),
         "horizon_candidates": list(HORIZON_CANDIDATES),
         "n_bins": N_BINS,
         "models": {},
+        "secondary_horizons": {},
     }
 
     # Internal: honest within METABRIC.
@@ -157,14 +167,6 @@ def main() -> None:
         metabric.clinical.loc[train, "event"].to_numpy(),
         ranking[: args.size],
     )
-    results["models"]["internal_metabric"] = assess(
-        internal.event_probability(metabric_expr.loc[test], horizon),
-        metabric.clinical.loc[test, "time"].to_numpy(),
-        metabric.clinical.loc[test, "event"].to_numpy(),
-        horizon,
-        "internal (METABRIC 30% held out)",
-    )
-
     # External: trained on all of TCGA, applied to all of METABRIC.
     tcga_ranking = rank_genes(
         tcga_expr,
@@ -177,13 +179,38 @@ def main() -> None:
         tcga.clinical["event"].to_numpy(),
         tcga_ranking[: args.size],
     )
-    results["models"]["external_tcga_to_metabric"] = assess(
-        external.event_probability(metabric_expr, horizon, rescale="cohort"),
-        m_time,
-        m_event,
-        horizon,
-        "external (TCGA -> METABRIC)",
-    )
+
+    def assess_both(at):
+        held_out = metabric.clinical.loc[test]
+        return {
+            "internal_metabric": assess(
+                internal.event_probability(metabric_expr.loc[test], at),
+                held_out["time"].to_numpy(),
+                held_out["event"].to_numpy(),
+                at,
+                "internal (METABRIC 30% held out)",
+                "metabric",
+                metabric.clinical.loc[train, "time"].to_numpy(),
+                C.usable_horizon(
+                    metabric.clinical.loc[train, "time"].to_numpy(),
+                    metabric.clinical.loc[train, "event"].to_numpy(),
+                ),
+            ),
+            "external_tcga_to_metabric": assess(
+                external.event_probability(metabric_expr, at, rescale="cohort"),
+                m_time,
+                m_event,
+                at,
+                "external (TCGA -> METABRIC)",
+                "tcga",
+                tcga.clinical["time"].to_numpy(),
+                tcga_limit,
+            ),
+        }
+
+    results["models"] = assess_both(horizon)
+    for other in secondary:
+        results["secondary_horizons"][f"{other:.0f}"] = assess_both(other)
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(results, indent=2) + "\n")
