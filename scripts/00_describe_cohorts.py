@@ -7,8 +7,8 @@ figure read from. Nothing downstream should hardcode them.
 Two of them are the reason the project has anything to measure:
 
   * TCGA carries 151 deaths. At the usual ten-events-per-candidate-predictor
-    rule that supports about fifteen predictors, while published signatures
-    trained on this cohort routinely carry fifty to two hundred genes.
+    rule that supports about fifteen predictors, against the hundred genes
+    in the signature modelled here.
   * Event rate and follow-up vary enormously between tissue source sites. A
     random split mixes them, so a model can score well by learning which site
     a sample came from. A site-stratified split cannot be gamed that way.

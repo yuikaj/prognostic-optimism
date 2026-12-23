@@ -22,6 +22,7 @@ import numpy as np
 
 from prognostic import data as D
 from prognostic import protocols as P
+from prognostic.screening import cox_score_z, rank_genes
 
 REPORTS = Path(__file__).resolve().parent.parent / "reports"
 
@@ -45,6 +46,21 @@ def summarise(values: list[float]) -> dict:
         "p97.5": float(np.percentile(array, 97.5)),
         "n_repeats": int(len(array)),
         "values": [round(float(v), 4) for v in array],
+    }
+
+
+def filter_effect(cohort, expr) -> dict:
+    """What the expression filter removes from a naive whole-cohort screen."""
+    time = cohort.clinical["time"].to_numpy()
+    event = cohort.clinical["event"].to_numpy()
+    kept = set(expr.columns)
+    naive_top = rank_genes(cohort.expr, time, event)[:100]
+    return {
+        "naive_top_100_removed": int(sum(g not in kept for g in naive_top)),
+        "largest_abs_z_before": float(
+            np.abs(cox_score_z(cohort.expr, time, event)).max()
+        ),
+        "largest_abs_z_after": float(np.abs(cox_score_z(expr, time, event)).max()),
     }
 
 
@@ -72,6 +88,7 @@ def main() -> None:
         "penalizer": P.PENALIZER,
         "test_size": P.TEST_SIZE,
         "signature_sizes": list(SIZES),
+        "expression_filter": filter_effect(cohort, expr),
         "protocols": {},
     }
 

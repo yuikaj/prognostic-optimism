@@ -11,6 +11,11 @@
     50,
     100
   ],
+  "expression_filter": {
+    "naive_top_100_removed": 8,
+    "largest_abs_z_before": 11.017074180095822,
+    "largest_abs_z_after": 6.1904270863365065
+  },
   "protocols": {
     "apparent": {
       "10": {

@@ -9,7 +9,7 @@ beats a random one of the same size.
 The random sets are drawn from exactly the genes the real screen chose from,
 fitted with the same model, and scored on the same held-out samples under the
 same honest protocol. The only difference is that no outcome was consulted
-when picking them. Several splits are used rather than one, because a null
+when picking the genes; their weights are still fitted to survival. Several splits are used rather than one, because a null
 distribution measured on a single split describes that split.
 """
 
@@ -80,7 +80,7 @@ def main() -> None:
                 P.c_index(model, expr.loc[test], test_time, test_event)
             )
 
-        # Signatures of the same size that never looked at survival. Drawn from
+        # Signatures of the same size, genes picked without survival. Drawn from
         # a generator seeded per split so a rerun reproduces the same sets.
         rng = np.random.default_rng(1000 + split_seed)
         for _ in range(args.n_random):
@@ -114,6 +114,13 @@ def main() -> None:
         # How many random signatures reach the selected one. This is the number
         # that decides whether the screen bought anything at all.
         beaten = float((null >= chosen).mean())
+        # The pooled fraction compares scores from five different test sets with
+        # one average. This one compares within each split, then averages.
+        by_split = null.reshape(args.n_splits, args.n_random)
+        within = [
+            float((by_split[s] >= selected[size][s]).mean())
+            for s in range(args.n_splits)
+        ]
         results["sizes"][str(size)] = {
             "selected_mean": chosen,
             "selected_per_split": [round(v, 4) for v in selected[size]],
@@ -123,6 +130,8 @@ def main() -> None:
             "random_p97.5": float(np.percentile(null, 97.5)),
             "random_above_half": float((null > 0.5).mean()),
             "fraction_random_matching_selected": beaten,
+            "fraction_matching_within_split": within,
+            "fraction_matching_within_split_mean": float(np.mean(within)),
             "n_random_total": int(len(null)),
             # The whole distribution, not just its summary: the histogram in
             # the figures is drawn from this, and a summary cannot be redrawn.

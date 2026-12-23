@@ -20,6 +20,14 @@
       "random_p97.5": 0.6570972886762361,
       "random_above_half": 0.892,
       "fraction_random_matching_selected": 0.15,
+      "fraction_matching_within_split": [
+        0.04,
+        0.08,
+        0.01,
+        0.23,
+        0.44
+      ],
+      "fraction_matching_within_split_mean": 0.16,
       "n_random_total": 500,
       "values": [
         0.5741,
@@ -539,6 +547,14 @@
       "random_p97.5": 0.6767517040627384,
       "random_above_half": 0.972,
       "fraction_random_matching_selected": 0.34,
+      "fraction_matching_within_split": [
+        0.12,
+        0.48,
+        0.21,
+        0.17,
+        0.79
+      ],
+      "fraction_matching_within_split_mean": 0.354,
       "n_random_total": 500,
       "values": [
         0.5429,
@@ -1058,6 +1074,14 @@
       "random_p97.5": 0.6597151284915127,
       "random_above_half": 0.978,
       "fraction_random_matching_selected": 0.506,
+      "fraction_matching_within_split": [
+        0.19,
+        0.8,
+        0.41,
+        0.17,
+        0.81
+      ],
+      "fraction_matching_within_split_mean": 0.476,
       "n_random_total": 500,
       "values": [
         0.5515,
