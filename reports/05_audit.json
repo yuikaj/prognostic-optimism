@@ -2,8 +2,8 @@
   "title": "Reporting audit: 100-gene signature, TCGA development, METABRIC external validation",
   "summary": {
     "n_items": 12,
-    "n_pass": 3,
-    "n_flag": 9,
+    "n_pass": 5,
+    "n_flag": 7,
     "n_not_assessable": 0,
     "flagged": [
       "S1",
@@ -11,8 +11,6 @@
       "A1",
       "A2",
       "A3",
-      "F1",
-      "R2",
       "U2",
       "E1"
     ],
@@ -46,7 +44,7 @@
     {
       "item": "A1",
       "topic": "Analysis",
-      "question": "Was predictor selection repeated inside every resample?",
+      "question": "Is the score unaffected by selecting predictors before the split?",
       "verdict": "flag",
       "value": "+0.153 C-index",
       "detail": "Measured as the gap between selecting before the split and selecting inside the training fold."
@@ -71,24 +69,24 @@
       "item": "F1",
       "topic": "Performance",
       "question": "Has the cohort been followed as long as the horizon being reported?",
-      "verdict": "flag",
-      "value": "median follow-up 116 vs horizon 120 months",
-      "detail": "Past the median, more than half the cohort is censored rather than observed, and the estimate leans increasingly on the survival model rather than on what was seen."
+      "verdict": "pass",
+      "value": "median follow-up 116 vs horizon 60 months",
+      "detail": "Past the median observation time, fewer than half the patients are still at risk, and the estimate rests on a shrinking group."
     },
     {
       "item": "R1",
       "topic": "Performance",
       "question": "Is the reporting horizon within the follow-up?",
       "verdict": "pass",
-      "value": "120 of 192 months supported",
-      "detail": "Kaplan-Meier returns a number past the follow-up without complaining. That number is an extrapolation."
+      "value": "60 of 66 months supported",
+      "detail": "The shorter of what the development and evaluation cohorts support. A model states a risk past its own follow-up without complaining, and that number is an extrapolation."
     },
     {
       "item": "R2",
       "topic": "Performance",
       "question": "Are the predicted probabilities calibrated?",
-      "verdict": "flag",
-      "value": "worst bin off by 0.269",
+      "verdict": "pass",
+      "value": "worst bin off by 0.094",
       "detail": "Largest absolute gap between predicted and Kaplan-Meier observed risk across bins of predicted risk."
     },
     {
@@ -102,10 +100,10 @@
     {
       "item": "U2",
       "topic": "Usefulness",
-      "question": "Does it beat the predictors that are already free?",
+      "question": "Does it improve on the predictors that are already free?",
       "verdict": "flag",
-      "value": "no",
-      "detail": ""
+      "value": "-0.053 [-0.149, +0.039] C-index",
+      "detail": "Change from adding the model to the free predictors, measured in TCGA over 25 repeated splits."
     },
     {
       "item": "E1",
@@ -131,13 +129,18 @@
       0.7053522097989684
     ],
     "fraction_random_matching": 0.462,
-    "reporting_horizon_months": 120.0,
-    "supportable_horizon_months": 192.0,
-    "max_calibration_error": 0.26912422899661936,
+    "reporting_horizon_months": 60.0,
+    "supportable_horizon_months": 66.0,
+    "max_calibration_error": 0.0936308717860534,
     "thresholds_beating_both": 3,
     "thresholds_evaluated": 14,
     "external_event_rate": 0.5775644264780192,
     "development_event_rate": 0.1412535079513564,
-    "beats_clinical_baseline": false
+    "gain_over_free_predictors": -0.05334802331198005,
+    "gain_over_free_predictors_interval": [
+      -0.14896288081162662,
+      0.03883912047783279
+    ],
+    "gain_measured_in": "TCGA over 25 repeated splits"
   }
 }

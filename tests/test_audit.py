@@ -8,7 +8,10 @@ come back clean.
 
 from __future__ import annotations
 
+import importlib.util
+import json
 from dataclasses import fields
+from pathlib import Path
 
 import pytest
 
@@ -21,6 +24,8 @@ from prognostic.audit import (
     render_markdown,
     summarise,
 )
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def clean() -> Evidence:
@@ -44,7 +49,9 @@ def clean() -> Evidence:
         thresholds_evaluated=14,
         development_event_rate=0.40,
         external_event_rate=0.44,
-        beats_clinical_baseline=True,
+        gain_over_free_predictors=0.03,
+        gain_over_free_predictors_interval=(0.01, 0.05),
+        gain_measured_in="a test cohort",
     )
 
 
@@ -65,7 +72,7 @@ class TestEmptyEvidence:
             audit(Evidence())
         )
         for f in fields(Evidence):
-            if f.name == "exclusion_reason":
+            if f.name in ("exclusion_reason", "gain_measured_in"):
                 continue  # carried into the note, not into a verdict
             probe = clean()
             setattr(probe, f.name, None)
@@ -141,8 +148,75 @@ class TestRules:
 
     def test_an_unmeasured_baseline_is_not_a_pass(self):
         e = clean()
-        e.beats_clinical_baseline = None
+        e.gain_over_free_predictors_interval = None
         assert {c.item: c.verdict for c in audit(e)}["U2"] == UNKNOWN
+
+    @pytest.mark.parametrize(
+        "interval,expected",
+        [
+            ((0.01, 0.05), PASS),
+            ((0.0, 0.05), FLAG),
+            ((-0.01, 0.05), FLAG),
+            ((-0.05, -0.01), FLAG),
+        ],
+        ids=["better", "touches zero", "spans zero", "reliably worse"],
+    )
+    def test_only_a_gain_clear_of_zero_beats_the_free_predictors(
+        self, interval, expected
+    ):
+        """A reliably worse model also excludes zero, and must not pass."""
+        e = clean()
+        e.gain_over_free_predictors = sum(interval) / 2
+        e.gain_over_free_predictors_interval = interval
+        assert {c.item: c.verdict for c in audit(e)}["U2"] == expected
+
+
+class TestProjectEvidence:
+    """The committed audit describes one model, from the committed reports."""
+
+    @pytest.fixture(scope="class")
+    def script(self):
+        spec = importlib.util.spec_from_file_location(
+            "audit_script", ROOT / "scripts" / "05_audit.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    @pytest.fixture(scope="class")
+    def by_item(self, script):
+        return {c.item: c for c in audit(script.build_evidence())}
+
+    def test_u2_uses_the_development_cohort_everywhere(self, by_item):
+        baseline = json.loads(
+            (ROOT / "reports" / "06_clinical_baseline.json").read_text()
+        )
+        gain = baseline["cohorts"]["tcga"]["contrasts"]["combined_minus_clinical"]
+        value = f"{gain['mean']:+.3f} [{gain['p2.5']:+.3f}, {gain['p97.5']:+.3f}]"
+        assert value in by_item["U2"].value
+        assert "TCGA" in by_item["U2"].detail
+        for doc in ("README.md", "AUDIT.md"):
+            row = next(
+                line for line in (ROOT / doc).read_text().splitlines()
+                if line.startswith("| U2 |")
+            )
+            assert value in row, doc
+
+    def test_the_horizon_is_checked_against_the_training_cohort_too(
+        self, script, by_item
+    ):
+        utility = json.loads(
+            (ROOT / "reports" / "04_clinical_utility.json").read_text()
+        )
+        assert by_item["R1"].verdict == PASS
+        e = script.build_evidence()
+        assert e.supportable_horizon_months == utility["tcga_max_supportable_months"]
+        e.reporting_horizon_months = 120.0
+        assert {c.item: c.verdict for c in audit(e)}["R1"] == FLAG
+
+    def test_the_committed_audit_is_current(self, script, by_item):
+        committed = json.loads((ROOT / "reports" / "05_audit.json").read_text())
+        assert committed["checks"] == [c.as_dict() for c in by_item.values()]
 
 
 class TestReport:

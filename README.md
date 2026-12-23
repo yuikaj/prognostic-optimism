@@ -293,16 +293,16 @@ Run on this project's own model, from this project's own result files:
 make audit     # -> AUDIT.md, reports/05_audit.json
 ```
 
-**3 pass, 9 flagged, 0 not assessable, of 12 items.** The full report is in
+**5 pass, 7 flagged, 0 not assessable, of 12 items.** The full report is in
 [AUDIT.md](AUDIT.md). Selected rows:
 
 | | Question | Verdict | Measured |
 |---|---|---|---|
 | S2 | 10 events per candidate the model could have chosen? | **flag** | 0.0100 |
-| A1 | Was selection repeated inside every resample? | **flag** | +0.153 C-index |
+| A1 | Is the score unaffected by selecting before the split? | **flag** | +0.153 C-index |
 | A3 | Does it beat a null model of the same size? | **flag** | 46.2% of random models match it |
-| R2 | Are the predicted probabilities calibrated? | **flag** | worst bin off by 0.269 |
-| U2 | Does it beat the predictors that are already free? | **flag** | +0.011 [-0.006, +0.026] |
+| R2 | Are the predicted probabilities calibrated? | pass | worst bin off by 0.094 |
+| U2 | Does it improve on the predictors that are already free? | **flag** | -0.053 [-0.149, +0.039] C-index |
 | E1 | Are the cohorts comparable enough to compare a C-index? | **flag** | event rates differ by 43.6% |
 
 Two of those are worth pulling out.
@@ -317,8 +317,8 @@ that.
 once it could. Until the clinical baseline existed the audit refused to tick
 it, because a self-audit that cannot fail its author is a press release. With
 the baseline measured it is a flag rather than a gap: adding the signature to
-the free variables is worth +0.011 [-0.006, +0.026], an interval that touches
-zero.
+the free variables changes the score by -0.053 [-0.149, +0.039] in TCGA, where
+the audited model was developed.
 
 The rules and their thresholds are the reusable part. `Evidence` is a flat set
 of numbers, so the checklist runs against an analysis this codebase never

@@ -21,8 +21,7 @@ Three verdicts, and the third one matters most:
 An unsupplied item is never a pass. A checklist that silently treats "we did
 not measure this" as "this is fine" is worse than no checklist, because it
 launders the omission into a tick. This one names the gap instead, and it
-flags the project that wrote it: the clinical-predictor baseline below is
-still missing here.
+would flag the project that wrote it if a measurement were missing here.
 
 The mapping is to TRIPOD's reporting *topics*, not a claim of item-by-item
 conformance with the numbered statement. Read the guideline itself for that:
@@ -90,6 +89,8 @@ class Evidence:
 
     # Clinical usefulness
     reporting_horizon_months: Optional[float] = None
+    # The shorter of what the development and the evaluation cohort support:
+    # the first limits what the model learned, the second what can be checked.
     supportable_horizon_months: Optional[float] = None
     max_calibration_error: Optional[float] = None
     thresholds_beating_both: Optional[int] = None
@@ -99,8 +100,12 @@ class Evidence:
     external_event_rate: Optional[float] = None
     development_event_rate: Optional[float] = None
 
-    # Comparison against what is already free
-    beats_clinical_baseline: Optional[bool] = None
+    # Comparison against what is already free: the change in C-index from
+    # adding the model to the free predictors, and its interval. A number, not
+    # a yes or no, so the rule can see which side of zero the interval is on.
+    gain_over_free_predictors: Optional[float] = None
+    gain_over_free_predictors_interval: Optional[tuple] = None
+    gain_measured_in: Optional[str] = None
 
 
 # --- the items ------------------------------------------------------------
@@ -167,9 +172,8 @@ def _followed_long_enough(e: Evidence) -> Finding:
     return Finding(
         followed >= horizon,
         f"median follow-up {followed:.0f} vs horizon {horizon:.0f} months",
-        "Past the median, more than half the cohort is censored rather "
-        "than observed, and the estimate leans increasingly on the "
-        "survival model rather than on what was seen.",
+        "Past the median observation time, fewer than half the patients are "
+        "still at risk, and the estimate rests on a shrinking group.",
     )
 
 
@@ -178,8 +182,9 @@ def _horizon_supported(e: Evidence) -> Finding:
         e.reporting_horizon_months <= e.supportable_horizon_months,
         f"{e.reporting_horizon_months:.0f} of "
         f"{e.supportable_horizon_months:.0f} months supported",
-        "Kaplan-Meier returns a number past the follow-up without "
-        "complaining. That number is an extrapolation.",
+        "The shorter of what the development and evaluation cohorts support. "
+        "A model states a risk past its own follow-up without complaining, "
+        "and that number is an extrapolation.",
     )
 
 
@@ -201,8 +206,15 @@ def _net_benefit(e: Evidence) -> Finding:
 
 
 def _beats_free(e: Evidence) -> Finding:
-    return Finding(e.beats_clinical_baseline,
-                   "yes" if e.beats_clinical_baseline else "no")
+    low, high = e.gain_over_free_predictors_interval
+    # The whole interval has to be above zero. "Excludes zero" is not enough:
+    # a model that is reliably worse excludes zero too.
+    return Finding(
+        low > 0,
+        f"{e.gain_over_free_predictors:+.3f} [{low:+.3f}, {high:+.3f}] C-index",
+        "Change from adding the model to the free predictors"
+        + (f", measured in {e.gain_measured_in}." if e.gain_measured_in else "."),
+    )
 
 
 def _cohorts_comparable(e: Evidence) -> Finding:
@@ -239,7 +251,7 @@ ITEMS = [
          _epv_candidates, "Supply n_candidates_screened."),
 
     Item("A1", "Analysis",
-         "Was predictor selection repeated inside every resample?",
+         "Is the score unaffected by selecting predictors before the split?",
          ("optimism_from_selection",), _selection,
          "Measure it: score the same model with selection done before the "
          "split and again inside the training fold. A declaration is not "
@@ -274,10 +286,11 @@ ITEMS = [
          "treating everyone is harmful, and a model with negative net benefit "
          "can still beat it."),
     Item("U2", "Usefulness",
-         "Does it beat the predictors that are already free?",
-         ("beats_clinical_baseline",), _beats_free,
-         "Stage, grade and nodal status cost nothing. A molecular model that "
-         "does not beat them has not earned the assay."),
+         "Does it improve on the predictors that are already free?",
+         ("gain_over_free_predictors", "gain_over_free_predictors_interval"),
+         _beats_free,
+         "Age, stage, grade and nodal status cost nothing. A molecular model "
+         "that does not improve on them has not earned the assay."),
 
     Item("E1", "External validation",
          "Are the two cohorts comparable enough to compare a C-index across?",

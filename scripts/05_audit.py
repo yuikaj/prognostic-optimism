@@ -1,8 +1,7 @@
 """Run the checklist on this project's own model.
 
 Every value comes out of the result files the experiments wrote. Nothing is
-typed in, including the items that come back flagged, which is the point: a
-self-audit that cannot fail its author is a press release.
+typed in, including the items that come back flagged.
 
 The model audited is the one a paper would present: a 100-gene signature
 developed on TCGA and externally validated on METABRIC.
@@ -26,7 +25,8 @@ def load(name: str) -> dict:
     return json.loads((REPORTS / name).read_text())
 
 
-def main() -> None:
+def build_evidence() -> Evidence:
+    """Collect the evidence for one model: trained on TCGA, checked on METABRIC."""
     cohorts = load("00_cohorts.json")
     protocols = load("01_protocols.json")
     random_sig = load("02_random_signatures.json")
@@ -41,13 +41,11 @@ def main() -> None:
     leaked = protocols["protocols"]["selection_leak"][SIZE]
     external_model = clinical["models"]["external_tcga_to_metabric"]
 
-    # Worst absolute gap between predicted and observed risk across the bins.
-    calibration_error = max(
-        abs(b["predicted_mean"] - b["observed"])
-        for b in external_model["calibration"]
-    )
+    # The audited model was developed on TCGA, so its gain over the free
+    # variables is the TCGA one. METABRIC's belongs to a different model.
+    gain = baseline["cohorts"]["tcga"]["contrasts"]["combined_minus_clinical"]
 
-    evidence = Evidence(
+    return Evidence(
         n_samples=protocols["n_samples"],
         n_events=protocols["n_events"],
         n_excluded=tcga["n_dropped_no_survival"],
@@ -66,21 +64,25 @@ def main() -> None:
             "fraction_random_matching_selected"
         ],
         reporting_horizon_months=clinical["horizon_months"],
-        supportable_horizon_months=clinical["metabric_max_supportable_months"],
-        max_calibration_error=calibration_error,
+        # The model learned its baseline risk from TCGA and is checked on
+        # METABRIC, so the shorter follow-up is the one that binds.
+        supportable_horizon_months=min(
+            clinical["tcga_max_supportable_months"],
+            clinical["metabric_max_supportable_months"],
+        ),
+        max_calibration_error=external_model["worst_bin_error"],
         thresholds_beating_both=external_model["thresholds_beating_both"],
         thresholds_evaluated=external_model["thresholds_evaluated"],
         development_event_rate=tcga["event_rate"],
         external_event_rate=metabric["event_rate"],
-        # Measured, not asserted: the signature is compared with the free
-        # clinical variables on the same repeated splits, and the item asks
-        # whether adding it to them buys anything. An interval touching zero
-        # is not a purchase.
-        beats_clinical_baseline=baseline["cohorts"]["tcga"]["contrasts"][
-            "combined_minus_clinical"
-        ]["excludes_zero"],
+        gain_over_free_predictors=gain["mean"],
+        gain_over_free_predictors_interval=(gain["p2.5"], gain["p97.5"]),
+        gain_measured_in=f"TCGA over {baseline['n_repeats']} repeated splits",
     )
 
+
+def main() -> None:
+    evidence = build_evidence()
     checks = audit(evidence)
     summary = summarise(checks)
 
