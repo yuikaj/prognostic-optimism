@@ -37,6 +37,32 @@ class TestExpressionCleaning:
         out = D._read_expression(p, log_transform=False)
         assert list(out.columns) == ["BRCA1", "TP53"]
 
+    @pytest.mark.parametrize("string_dtype", [False, True])
+    def test_a_missing_symbol_never_becomes_a_gene(
+        self, tmp_path, monkeypatch, string_dtype
+    ):
+        """A blank symbol is NaN on pandas 3 and the text "nan" on pandas 2.
+
+        Filtering on the text alone kept a gene labelled NaN on pandas 3. The
+        second case forces the nullable dtype so that both representations are
+        exercised whichever pandas is installed.
+        """
+        p = write_expr(
+            tmp_path / "e.txt", ["BRCA1", "", " ? ", "NA"], [LOGGED] * 4
+        )
+        if string_dtype:
+            read = pd.read_csv
+
+            def as_nullable(*args, **kwargs):
+                out = read(*args, **kwargs)
+                out["Hugo_Symbol"] = out["Hugo_Symbol"].astype("string")
+                return out
+
+            monkeypatch.setattr(D.pd, "read_csv", as_nullable)
+        out = D._read_expression(p, log_transform=False)
+        assert list(out.columns) == ["BRCA1"]
+        assert out.columns.notna().all()
+
     def test_rows_with_missing_values_are_dropped_not_imputed(self, tmp_path):
         p = write_expr(
             tmp_path / "e.txt",
@@ -155,6 +181,17 @@ class TestClinical:
         out = D._read_clinical(p)
         assert out.index.tolist() == ["P2"]
 
+    def test_missing_status_drops_the_patient_instead_of_raising(self, tmp_path):
+        """METABRIC has 528 patients with no status; pandas 3 keeps them NaN."""
+        p = write_clinical(
+            tmp_path / "c.txt",
+            [
+                {"PATIENT_ID": "P1", "OS_MONTHS": 10.0, "OS_STATUS": None},
+                {"PATIENT_ID": "P2", "OS_MONTHS": 20.0, "OS_STATUS": "0:LIVING"},
+            ],
+        )
+        assert D._read_clinical(p).index.tolist() == ["P2"]
+
     def test_non_positive_time_is_a_data_error_not_an_instant_event(self, tmp_path):
         p = write_clinical(
             tmp_path / "c.txt",
@@ -182,3 +219,14 @@ class TestSiteLabels:
         ids = pd.Index(["TCGA-BH-A0B3", "TCGA-A2-A0T2"])
         site = D._site_labels("tcga", ids, tmp_path / "unused.txt")
         assert site.tolist() == ["BH", "A2"]
+
+    def test_a_missing_metabric_group_is_labelled_unknown(self, tmp_path):
+        p = write_clinical(
+            tmp_path / "c.txt",
+            [
+                {"PATIENT_ID": "P1", "COHORT": 1.0},
+                {"PATIENT_ID": "P2", "COHORT": None},
+            ],
+        )
+        site = D._site_labels("metabric", pd.Index(["P1", "P2", "P3"]), p)
+        assert site.tolist() == ["1.0", "unknown", "unknown"]

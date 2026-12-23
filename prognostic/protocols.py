@@ -255,8 +255,16 @@ def _evaluate(expr, clinical, train_idx, eval_idx, select_idx, sizes) -> dict:
 
 
 def random_split(index: pd.Index, seed: int) -> tuple[pd.Index, pd.Index]:
-    train, test = train_test_split(index, test_size=TEST_SIZE, random_state=seed)
-    return pd.Index(train), pd.Index(test)
+    """Split positions, then look the labels up.
+
+    Splitting the index itself fails on pandas 3, whose string index does not
+    accept the integer array scikit-learn indexes it with. The permutation
+    depends only on the length, so the splits are the same either way.
+    """
+    train, test = train_test_split(
+        np.arange(len(index)), test_size=TEST_SIZE, random_state=seed
+    )
+    return index[train], index[test]
 
 
 def site_split(

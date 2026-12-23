@@ -12,6 +12,12 @@ import pandas as pd
 import pytest
 
 from prognostic import covariates as CV
+from prognostic.data import PROCESSED
+
+
+def cohort_ready(name: str) -> bool:
+    """Raw clinical files extracted *and* the aligned cache built."""
+    return CV.available(name) and (PROCESSED / f"{name}_expr.parquet").exists()
 
 
 class TestStage:
@@ -65,7 +71,7 @@ class TestERSpelling:
 
 class TestAssembly:
     @pytest.mark.skipif(
-        not CV.available("tcga"), reason="raw clinical files not extracted"
+        not cohort_ready("tcga"), reason="cohort data not fetched and cached"
     )
     def test_tcga_covariates_are_complete_and_varied(self):
         from prognostic import data as D
@@ -78,7 +84,7 @@ class TestAssembly:
         assert (frame.nunique() > 1).all()
 
     @pytest.mark.skipif(
-        not CV.available("metabric"), reason="raw clinical files not extracted"
+        not cohort_ready("metabric"), reason="cohort data not fetched and cached"
     )
     def test_metabric_er_is_not_all_negative(self):
         """The regression this whole module's spelling test exists to catch."""

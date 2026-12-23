@@ -3,7 +3,23 @@ name = "prognostic-optimism"
 version = "0.1.0"
 description = "How much of a published prognostic C-index is optimism?"
 requires-python = ">=3.9"
-dependencies = ["numpy", "pandas", "scipy", "scikit-learn", "lifelines", "pyarrow", "matplotlib"]
+# Lower bounds are the versions the committed results were reproduced with on
+# Python 3.9. pandas 3 is supported and tested; pandas 4 is not yet released.
+dependencies = [
+    "numpy>=2.0",
+    "pandas>=2.3,<4",
+    "scipy>=1.13",
+    "scikit-learn>=1.6",
+    "lifelines>=0.30,<0.31",
+    "pyarrow>=21",
+    "matplotlib>=3.9",
+    # Bootstrap, checklist and figure-provenance machinery. Pinned to a commit
+    # because it is not on PyPI, where the name belongs to another project.
+    "notproven @ git+https://github.com/yuikaj/notproven@5c019b21b89df4a73d912ad88b3de97c82cf8e27",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
 
 [build-system]
 requires = ["setuptools>=61"]

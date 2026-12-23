@@ -101,6 +101,18 @@ class Cohort:
         )
 
 
+def _as_text(series: pd.Series) -> pd.Series:
+    """Stripped strings, with every missing value as the empty string.
+
+    `astype(str)` alone turns a missing value into the text "nan" on pandas 2
+    and leaves it missing on pandas 3. A filter written against either one
+    silently does nothing on the other, so missingness is resolved first and
+    callers only ever compare against "".
+    """
+    present = series.notna()
+    return series.astype(object).where(present, "").astype(str).str.strip()
+
+
 def _read_expression(path: Path, log_transform: bool) -> pd.DataFrame:
     """Read a cBioPortal expression matrix into samples x genes.
 
@@ -122,7 +134,7 @@ def _read_expression(path: Path, log_transform: bool) -> pd.DataFrame:
     frame = frame.drop(columns=["Entrez_Gene_Id"], errors="ignore")
     frame = frame.rename(columns={frame.columns[0]: "gene"})
 
-    frame["gene"] = frame["gene"].astype(str).str.strip()
+    frame["gene"] = _as_text(frame["gene"])
     frame = frame[~frame["gene"].isin(["", "?", "nan"])]
 
     values = frame.drop(columns="gene").astype("float32")
@@ -179,7 +191,7 @@ def _read_clinical(path: Path) -> pd.DataFrame:
     frame = frame.set_index("PATIENT_ID")
 
     time = pd.to_numeric(frame[f"{ENDPOINT}_MONTHS"], errors="coerce")
-    raw_status = frame[f"{ENDPOINT}_STATUS"].astype(str).str.strip()
+    raw_status = _as_text(frame[f"{ENDPOINT}_STATUS"])
 
     parsed = raw_status.str.extract(r"^([01]):", expand=False)
     unparsed = raw_status[parsed.isna() & ~raw_status.isin(["nan", "NA", ""])]
@@ -201,7 +213,7 @@ def _site_labels(name: str, sample_ids: pd.Index, clinical_path: Path) -> pd.Ser
 
     TCGA barcodes carry the tissue source site in their second field
     (TCGA-<TSS>-<participant>-<sample>), 40 sites across this cohort.
-    METABRIC ships an explicit COHORT column with 10 groups. Random splits
+    METABRIC ships an explicit COHORT column with 5 groups. Random splits
     ignore both, which is how a model that has merely learned a batch effect
     passes internal validation.
     """
@@ -211,8 +223,8 @@ def _site_labels(name: str, sample_ids: pd.Index, clinical_path: Path) -> pd.Ser
         )
     frame = pd.read_csv(clinical_path, sep="\t", comment="#", low_memory=False)
     frame = frame.set_index("PATIENT_ID")
-    site = frame["COHORT"].astype(str).str.strip().reindex(sample_ids)
-    return site.fillna("unknown").rename("site")
+    site = _as_text(frame["COHORT"]).reindex(sample_ids)
+    return site.fillna("").replace("", "unknown").rename("site")
 
 
 def load_cohort(name: str) -> Cohort:
