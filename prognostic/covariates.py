@@ -3,8 +3,7 @@
 Stage, grade, tumour size and nodal status are recorded for every patient
 already, at no cost. A molecular model that does not improve on them has not
 earned the assay, and the comparison is the one clinical reviewers ask for
-first. It is also the item this project's own reporting audit could not
-assess until this module existed.
+first.
 
 The two cohorts do not record the same variables, and pretending otherwise
 would be worse than saying so:
