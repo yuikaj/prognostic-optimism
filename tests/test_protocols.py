@@ -136,6 +136,22 @@ class TestConcordanceOrientation:
         )
         assert score > 0.6
 
+    def test_last_bit_differences_in_risk_count_as_ties(self):
+        """Which way the last bit falls depends on the linear algebra library."""
+
+        class Stub:
+            def __init__(self, risk):
+                self._risk = np.asarray(risk)
+
+            def risk(self, expr, rescale):
+                return self._risk
+
+        time, event = np.array([1.0, 2.0, 3.0]), np.array([1, 1, 1])
+        tied = P.c_index(Stub([2.0, 2.0, 1.0]), None, time, event)
+        for nudge in (1e-15, -1e-15):
+            risk = [2.0 * (1 + nudge), 2.0, 1.0]
+            assert P.c_index(Stub(risk), None, time, event) == tied
+
 
 class TestSplits:
     def test_site_split_leaves_no_site_on_both_sides(self, cohort):

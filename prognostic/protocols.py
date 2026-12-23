@@ -45,6 +45,7 @@ MIN_DETECTED_VALUE = 1.0
 MIN_DETECTED_FRACTION = 0.20
 PENALIZER = 0.1
 TEST_SIZE = 0.3
+TIE_DECIMALS = 10
 
 
 def detected_genes(expr: pd.DataFrame) -> pd.Index:
@@ -170,8 +171,16 @@ def c_index(model: RiskModel, expr, time, event, rescale: str = "train") -> floa
     The negation is load-bearing. `concordance_index` expects a predicted
     *time*, and the model predicts a *hazard*; passing the hazard unnegated
     returns 1 - c, which looks like a useless model rather than a sign error.
+
+    Risks are compared on the log scale rounded to `TIE_DECIMALS`. Patients
+    with identical covariates have identical risk, but the matrix product can
+    return values that differ in the last bit, and whether it does depends on
+    the linear algebra library. Unrounded, those pairs count as ranked on one
+    machine and tied on another, which moved single splits of the clinical
+    models by up to 0.0002.
     """
-    return float(concordance_index(time, -model.risk(expr, rescale), event))
+    log_risk = np.round(np.log(model.risk(expr, rescale)), TIE_DECIMALS)
+    return float(concordance_index(time, -log_risk, event))
 
 
 def bootstrap_c_index(
