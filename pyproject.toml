@@ -37,5 +37,5 @@ include = ["prognostic*"]
 testpaths = ["tests"]
 addopts = "-m 'not slow'"
 markers = [
-    "slow: rebuilds a published result from the real cohorts (~15 min, CPU only)",
+    "slow: rebuilds a published result from the real cohorts (about a minute, CPU only)",
 ]

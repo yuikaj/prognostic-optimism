@@ -42,7 +42,7 @@ test:
 	$(PY) -m pytest -q
 
 # Rebuilds the published external-validation intervals from the cohorts and
-# compares every field. CPU only, no downloads; about fifteen minutes.
+# compares every field. CPU only, no downloads; about a minute.
 test-published:
 	$(PY) -m pytest -q -m slow
 

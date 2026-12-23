@@ -18,7 +18,7 @@ redraws rather than discarding those. The redraw used to be an unbounded
 too, not just the interval.
 
 Marked slow: fits Cox models on two cohorts and draws 12000 bootstrap samples,
-about fifteen minutes. Run it with `make test-published`. Skipped when the
+about a minute. Run it with `make test-published`. Skipped when the
 processed cohort data is not present.
 """
 
