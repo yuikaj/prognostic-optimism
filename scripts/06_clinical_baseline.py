@@ -5,10 +5,15 @@ happens. The question a molecular model has to answer is not "does it beat
 chance" but "does it beat those", and then "does it add to those", which is
 the harder and more useful version.
 
-Four arms per cohort, all under the honest protocol, all on the same repeated
-splits so the differences can be paired:
+The arms, all under the honest protocol, all on the same repeated splits so
+the differences can be paired:
 
-  clinical    the free variables alone
+  clinical    the free variables alone, age included
+  age         age at diagnosis alone. The endpoint is death from any cause, so
+              age predicts it whatever the tumour does
+  clinical_no_age
+              the free variables without age, which is what remains of the
+              baseline once that is taken away
   npi         the Nottingham Prognostic Index alone, METABRIC only. A
               published composite already used in clinic, which is a sterner
               comparator than a model refitted from the same variables
@@ -72,7 +77,11 @@ def main() -> None:
         expr = P.prefilter(cohort.expr)
         clinical = cohort.clinical
         covs = CV.clinical_covariates(name, expr.index)
-        arms = {"clinical": [], "signature": [], "combined": []}
+        without_age = covs.columns.drop("clin_age")
+        arms = {
+            "clinical": [], "age": [], "clinical_no_age": [],
+            "signature": [], "combined": [],
+        }
         if name == "metabric":
             npi = CV.nottingham_index(expr.index)
             arms["npi"] = []
@@ -90,6 +99,8 @@ def main() -> None:
                 return P.c_index(model, frame.loc[test], e_time, e_event)
 
             arms["clinical"].append(score(covs, covs.columns))
+            arms["age"].append(score(covs, pd.Index(["clin_age"])))
+            arms["clinical_no_age"].append(score(covs, without_age))
             if name == "metabric":
                 arms["npi"].append(score(npi, npi.columns))
 
@@ -111,6 +122,14 @@ def main() -> None:
             "signature_minus_clinical": paired(arms["signature"], arms["clinical"]),
             "combined_minus_clinical": paired(arms["combined"], arms["clinical"]),
             "combined_minus_signature": paired(arms["combined"], arms["signature"]),
+            "signature_minus_age": paired(arms["signature"], arms["age"]),
+            "signature_minus_clinical_no_age": paired(
+                arms["signature"], arms["clinical_no_age"]
+            ),
+            "clinical_minus_age": paired(arms["clinical"], arms["age"]),
+            "clinical_minus_clinical_no_age": paired(
+                arms["clinical"], arms["clinical_no_age"]
+            ),
         }
         if name == "metabric":
             contrasts["signature_minus_npi"] = paired(arms["signature"], arms["npi"])
