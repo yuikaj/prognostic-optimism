@@ -1,7 +1,11 @@
 [project]
 name = "prognostic-optimism"
 version = "0.1.0"
-description = "How much of a published prognostic C-index is optimism?"
+description = "How much of a prognostic C-index is optimism?"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Wei Jiang" }]
 requires-python = ">=3.9"
 # Lower bounds are the versions the committed results were reproduced with on
 # Python 3.9. pandas 3 is supported and tested; pandas 4 is not yet released.
@@ -22,7 +26,7 @@ dependencies = [
 dev = ["pytest>=8"]
 
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
