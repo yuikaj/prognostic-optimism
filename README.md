@@ -1,41 +1,57 @@
 # prognostic-optimism
 
-**How much of a published prognostic C-index is optimism?**
+**How much of a prognostic C-index is optimism?**
 
-A gene expression signature that predicts survival is reported as one number.
-That number is produced by a protocol, and the protocol has more influence on
-it than the biology does. This project holds the cohort, the model and the
-hyperparameters fixed, changes only *where the genes were selected* and *how
-the split was drawn*, and measures what each change is worth.
+A gene expression signature that predicts survival is usually reported as one
+number, the C-index: how often the model ranks two patients in the right order.
+0.5 is a coin flip and 1.0 is perfect. This project holds the cohort, the model
+and the hyperparameters fixed, changes only how the model is validated, and
+measures how far the number moves.
 
-Everything below is measured on public data and reproducible with `make all`.
+- **Choosing genes before splitting the data adds 0.153** to the C-index of a
+  100-gene breast cancer signature, even though it still has a held-out test set.
+- **Random genes come close.** At 100 genes, 46.2% of random signatures match
+  the screened one.
+- **Routine clinical variables do better** than the signature in both cohorts.
+  Part of that lead is patient age.
+
+Everything is measured on public data (TCGA and METABRIC) and rebuilt by the
+steps in [Reproducing](#reproducing).
 
 ## The headline
 
 One ridge-penalised Cox model on a 100-gene signature, TCGA breast cancer,
-overall survival, 25 repeated splits. Intervals span the repeats.
+overall survival, 25 repeated splits.
 
 | Protocol | C-index | What it corresponds to |
 |---|---|---|
 | apparent | **0.829** | select, fit and score on the same samples |
 | split, screened on everything | **0.761** [0.688, 0.833] | a held-out test set, but the genes were chosen using it |
 | screened inside training only | **0.608** [0.509, 0.705] | the honest version of the same analysis |
-| and no source site on both sides | **0.605** [0.522, 0.702] | additionally forbidding batch leakage |
+| and no source site on both sides | **0.605** [0.522, 0.702] | additionally keeping each hospital on one side |
 
 ![Four validation protocols](reports/figures/01-protocols-light.png)
 
-**Screening genes on all samples before splitting is worth 0.153 of C-index by
-itself.** This is the finding that matters, because unlike an apparent number
-it comes with a held-out test set attached. The analysis looks correct. The
-test samples simply voted, earlier, on which genes would be used.
+The second row is the one to worry about. It looks like a correct analysis, but
+the test samples already helped decide which genes would be used.
+
+**How to read the intervals.** Unless stated otherwise, a bracket is the 2.5th
+to 97.5th percentile over repeated random splits. The test sets overlap, so
+this shows how much the result depends on the split. It is not a confidence
+interval, and "excludes zero" below is not a significance test. External
+validation is the exception: those intervals come from resampling patients.
+
+The honest 100-gene TCGA score appears as both 0.608 and 0.599 in this
+document. The first averages 25 splits. The second averages the first 10
+(external validation) or the first 5 (random signatures).
 
 ## Random genes do almost as well
 
 Venet, Dumont and Detours reported in 2011 that most random gene expression
-signatures are significantly associated with breast cancer outcome. The
-control is rerun here against a *correctly validated* selected signature, on
-the same splits, with the same model: 500 random signatures per length, drawn
-from the same gene pool, never shown the outcome.
+signatures are significantly associated with breast cancer outcome. The control
+is rerun here against an honestly validated signature: 500 random signatures
+per length, 100 on each of five splits, same model, same gene pool. The genes
+are picked without looking at survival; their weights are still fitted to it.
 
 | Genes | Screened signature | Random signatures | Random beating a coin flip | Random matching the screened one |
 |---|---|---|---|---|
@@ -45,34 +61,33 @@ from the same gene pool, never shown the outcome.
 
 ![Random signatures against the screened one](reports/figures/02-random-signatures-light.png)
 
-At a hundred genes, a genome-wide screen of 15,113 candidates buys 0.008 of
-C-index over picking a hundred genes at random, and **nearly half of random
-signatures match it outright**. "Our signature separates survival curves" is
-not evidence that the signature is doing anything.
+The last column compares all 500 random scores with the average screened score.
+Comparing within each split instead gives 40.0% at 100 genes, ranging from 12%
+to 94% across the five splits. The exact share is therefore uncertain, but a
+genome-wide screen of 15,113 candidates clearly buys little here. "Our
+signature separates survival curves" is weak evidence for a signature when most
+random ones do too.
 
 ## Longer signatures mostly buy optimism
 
 Going from 10 genes to 100 adds **0.103** to the apparent score and **0.038**
-to the honest one. The extra genes are largely being paid for in optimism.
+to the honest one.
 
-## A negative result that stayed in
+## Source site: no measurable effect
 
 Source site looked like the obvious confounder. Across the 16 TCGA tissue
 source sites with at least 20 cases, the event rate runs from **0.0% to 53.4%**
 and median follow-up from **1 to 101 months**. A model that learned which site
-a sample came from would score well on a random split for the wrong reason.
+a sample came from could score well on a random split for the wrong reason.
 
-Forbidding any site from appearing on both sides of the split costs **0.003**.
+Forbidding any site from appearing on both sides changes the mean by **0.003**,
+against a standard deviation of 0.058 between splits. That is no evidence of a
+site effect, but this design could not detect a small one.
 
-The prediction was wrong, and the corrected reading is cleaner than the
-prediction was: what inflates these numbers is the analysis protocol, not the
-batch. The site-stratified arm stays in the repository as the control that
-found nothing.
+## External validation depends on the direction
 
-## External validation, the step everyone treats as the hard test, costs nothing
-
-Both directions, 100-gene signature, intervals from resampling patients in the
-evaluation cohort.
+100-gene signature. The external intervals resample patients in the evaluation
+cohort.
 
 | | Internal honest | External, native scale | External, cohort z-score |
 |---|---|---|---|
@@ -81,94 +96,130 @@ evaluation cohort.
 
 ![External validation in both directions](reports/figures/03-external-light.png)
 
-Training on the better-powered cohort and validating externally scores
-**higher** than that cohort's own honest internal number. Nothing about this
-is a triumph, and the reason is the second finding: **a C-index is not
-portable between cohorts.** TCGA has 14.1% events and 28 months of median
-follow-up, METABRIC has 57.8% and 116 months. Concordance is computed over the
-pairs the censoring lets you compare, and those are different pairs in the two
-cohorts. An external validation that reports one number and calls it better or
-worse than the internal one is comparing two different quantities.
+**TCGA → METABRIC loses discrimination at 100 genes**, from 0.599 to 0.546, or
+to 0.560 after rescaling. At 10 and 50 genes the external score is not below
+the internal one.
 
-**Cross-platform normalisation is worth between 0.001 and 0.022.** RSEM counts
-and microarray intensities share no scale, and correcting for that changes the
-ranking almost not at all, because concordance only sees order. This is the
-second thing that looked like the obvious problem and was not.
+**METABRIC → TCGA does not lose any.** It scores higher than METABRIC's own
+internal number. That does not make it a better model. A C-index is not directly
+comparable between cohorts, because it is computed over the pairs that
+censoring leaves comparable, and the cohorts differ: TCGA has 14.1% events and
+a median observation time of 28 months, METABRIC 57.8% and 116 months. The same
+caution applies to the drop in the other direction.
 
-**Longer signatures transfer worse.** TCGA → METABRIC scores 0.580 at 50 genes
-and 0.560 at 100, reversing the within-cohort direction. The extra fifty genes
-are fitted to one platform.
+**Signature length has no consistent effect on transfer.** With cohort
+z-scores, TCGA → METABRIC goes 0.565, 0.580, 0.560 at 10, 50 and 100 genes,
+while METABRIC → TCGA goes 0.616, 0.625, 0.644.
 
-## Calibration is what did not survive
+**Cross-platform rescaling moves the score by 0.001 to 0.022.** The larger
+shifts are at 100 genes and go in opposite directions in the two cohorts, so
+rescaling is neither a reliable gain nor negligible.
 
-Discrimination held up externally. The probabilities did not.
+## Calibration: the external model's risks are too spread out
+
+Discrimination asks whether patients are ranked correctly. Calibration asks
+whether the predicted probabilities are true. Both models below are evaluated
+in METABRIC: one trained on 70% of METABRIC and tested on the other 30% (a
+single split), one trained on all of TCGA.
 
 ![Calibration](reports/figures/04-calibration-light.png)
 
-Quintiles of predicted 10-year risk against Kaplan-Meier observed risk in
-METABRIC. The internal model tracks the diagonal: predicted 0.195 to 0.641
-against observed 0.240 to 0.621. The external model predicts **0.802** in its
-top quintile where the observed risk is **0.533** [0.483, 0.584], and 0.228 in
-its bottom quintile where the observed risk is 0.368. It is over-confident at
-both ends, and its middle three quintiles are indistinguishable from each
-other.
+**At five years**, with quintiles of predicted risk against Kaplan-Meier
+observed risk:
 
-A C-index of 0.560 reads as a modest but successful external validation. The
-same model would tell a patient in its top fifth that they have an 80% chance
-of dying within ten years when the figure is 53%.
+| | Lowest quintile, predicted → observed | Highest quintile, predicted → observed | Worst gap |
+|---|---|---|---|
+| internal | 0.089 → 0.144 [0.092, 0.222] | 0.360 → 0.441 [0.357, 0.535] | 0.081 |
+| external | 0.070 → 0.163 [0.130, 0.204] | 0.386 → 0.338 [0.293, 0.387] | 0.094 |
 
-### And does acting on it beat what a clinic can already do?
+The external model understates risk for the patients it calls safest and
+overstates it for those it calls most at risk. Its worst gap is close to the
+internal model's, so at this horizon transfer did not clearly make calibration
+worse. The internal model understates risk at both ends.
+
+**Why five years, and what changed.** This analysis was first run at ten years.
+Only the evaluation cohort's follow-up had been checked. TCGA, which trains the
+external model, supports 66 months (the longest horizon with a fifth of
+patients still at risk), and only 3.9% of its patients are still at risk at 120
+months. Five years was made primary after that was noticed and with the
+ten-year results already known. It was not a pre-planned choice.
+
+**At ten years, as an extrapolation**, the external model predicts 0.802 in its
+top quintile where the observed risk is 0.533 [0.483, 0.584], and its worst gap
+is 0.269. The internal model, whose training data do reach ten years, has a
+worst gap of 0.065. The large external error should not be read as a failure of
+transfer alone, because the model is predicting past its own follow-up.
+
+### Does acting on it beat treating everyone?
 
 ![Decision curve](reports/figures/05-decision-curve-light.png)
 
-Net benefit against the two free options: treat everyone, or treat nobody. The
-bar is beating **both**, because past a high enough threshold treating
-everyone becomes actively harmful and a model can "win" there while its own
-net benefit is negative.
+Net benefit at five years, against treating everyone and treating nobody. A
+model has to beat **both**: at high thresholds treating everyone does harm, and
+a model can beat that while still doing worse than nothing.
 
-| Model | Beats treat-all | Beats both | Useful threshold range |
+| Model | Beats both | At thresholds | Largest gain |
 |---|---|---|---|
-| internal (METABRIC held out) | 10 / 14 | **9 / 14** | 0.25 to 0.65 |
-| external (TCGA → METABRIC) | 8 / 14 | **3 / 14** | 0.05 to 0.45 |
+| internal (METABRIC held out) | 9 / 14 | 0.15 to 0.55, every step | 0.053 |
+| external (TCGA → METABRIC) | 3 / 14 | 0.20, 0.25 and 0.30 | 0.023 |
 
-## The variables already in the chart win
+For the internal model the gain above a threshold of 0.35 is under 0.002, with
+fewer than 5% of patients flagged. In the ten-year extrapolation the external
+model also wins at 3 of 14 thresholds, but at 0.05, 0.40 and 0.45, which are not
+adjacent and do not form a useful range.
 
-Stage, grade, tumour size and nodal status are recorded before any sequencing
-happens. They cost nothing. Four arms, same honest protocol, same repeated
-splits, so the differences can be paired.
+## Routine clinical variables do better, partly because of age
+
+These variables are recorded before any sequencing. The cohorts do not record
+the same ones, so the baselines differ:
+
+| Cohort | Covariates in the clinical model |
+|---|---|
+| TCGA | age, AJCC stage, T stage, N stage |
+| METABRIC | age, grade, tumour size, positive nodes, ER status |
+
+The endpoint is death from any cause, which age predicts whatever the tumour
+does. Two arms separate it out. All arms use the honest protocol and the same
+25 splits.
 
 ![Clinical baseline](reports/figures/06-clinical-baseline-light.png)
 
-| | Clinical (free) | NPI (free) | 100-gene signature | Clinical + signature |
-|---|---|---|---|---|
-| TCGA | **0.728** | -- | 0.608 | 0.674 |
-| METABRIC | **0.656** | 0.635 | 0.617 | 0.667 |
+| | Clinical | Clinical, no age | Age alone | NPI | 100-gene signature | Clinical + signature |
+|---|---|---|---|---|---|---|
+| TCGA | **0.728** | 0.677 | 0.633 | -- | 0.608 | 0.674 |
+| METABRIC | **0.656** | 0.642 | 0.588 | 0.635 | 0.617 | 0.667 |
 
-Paired per-split differences, which is where the answer is:
+Differences within the same split:
 
-| | Signature − clinical | Combined − clinical |
+| | TCGA | METABRIC |
 |---|---|---|
-| TCGA | **−0.120** [−0.253, −0.026] | −0.053 [−0.149, +0.039] |
-| METABRIC | **−0.039** [−0.061, −0.010] | +0.011 [−0.006, +0.026] |
+| signature − clinical | **−0.120** [−0.253, −0.026] | **−0.039** [−0.061, −0.010] |
+| signature − clinical without age | −0.069 [−0.208, +0.029] | **−0.025** [−0.051, −0.003] |
+| signature − age alone | −0.025 [−0.150, +0.065] | +0.029 [−0.001, +0.060] |
+| clinical − clinical without age | +0.050 [−0.002, +0.095] | +0.014 [−0.011, +0.049] |
+| (clinical + signature) − clinical | −0.053 [−0.149, +0.039] | +0.011 [−0.006, +0.026] |
 
-**The signature loses to the free variables in both cohorts, and both
-intervals exclude zero.** Adding it on top of them buys nothing that can be
-established: −0.053 in one cohort, +0.011 in the other, both intervals
-straddling zero.
+- **With age, the clinical model beats the signature in both cohorts.**
+- **Without age, the lead shrinks** from 0.120 to 0.069 in TCGA and from 0.039
+  to 0.025 in METABRIC. It still holds across nearly all splits in METABRIC. In
+  TCGA the range includes zero, so there the clinical advantage is not
+  established once age is removed.
+- **Age is not the whole baseline.** Age alone is well below the full clinical
+  model in both cohorts. It scores about as well as the signature: slightly
+  above it in TCGA, slightly below in METABRIC, and both ranges include zero.
+- **No gain from adding the signature was established.** The test is not
+  definitive: the combined model puts a few clinical variables and 100 genes
+  under one untuned ridge penalty, which may explain why it does worse than the
+  clinical variables alone in TCGA.
 
-In METABRIC it does not beat the **Nottingham Prognostic Index** either
-(−0.018 [−0.049, +0.007]), and NPI is one number computed from three
-measurements a pathologist already makes.
+The **Nottingham Prognostic Index** (NPI) combines tumour size, nodal status and
+grade, and does not include age. The signature does not beat it in METABRIC
+(−0.018 [−0.049, +0.007]).
 
-Everything earlier in this README is about a number being inflated. This is
-the part that decides whether the model was worth building, and the answer is
-no, before any of the optimism is subtracted.
+## Second disease: the same order, different sizes
 
-## Second disease: the ladder survives, its size does not
-
-Every finding so far is breast cancer. Repeating the protocol comparison in
-lung adenocarcinoma (TCGA LUAD, 497 patients, 180 deaths, same platform and
-pipeline) separates what is about validation from what is about this disease.
+The protocol comparison repeated in lung adenocarcinoma (TCGA LUAD, 497
+patients, 180 deaths, same platform and pipeline).
 
 ![Two diseases](reports/figures/07-two-diseases-light.png)
 
@@ -180,19 +231,12 @@ pipeline) separates what is about validation from what is about this disease.
 | **selection leak** | **+0.153** | **+0.061** |
 | apparent − honest | +0.221 | +0.179 |
 
-**The ladder replicates and its rungs are differently spaced.** The leak is
-real in both and two and a half times larger in breast, so quoting 0.153 as a
-general correction factor would be exactly the sort of over-claim this project
-is about. What generalises is the ordering, not the magnitude.
+The leak appears in both and is two and a half times larger in breast, so 0.153
+is not a general correction factor. In lung the honest score does not improve
+with length, 0.614 at ten genes and 0.598 at a hundred, while the apparent
+score climbs from 0.687 to 0.777.
 
-Two things repeat exactly. Site-stratified splitting again costs nothing
-(+0.005 in lung, −0.003 in breast). And in lung the honest score *falls* as
-the signature grows, 0.614 at ten genes to 0.598 at a hundred, while the
-apparent score climbs from 0.687 to 0.777. The extra ninety genes are pure
-optimism there, with no honest gain at all to offset them.
-
-The null replicates too, and it sharpens into a pattern the breast cohort
-only hinted at. Share of random signatures matching the screened one:
+Share of random signatures matching the screened one:
 
 | Genes | Breast | Lung |
 |---|---|---|
@@ -200,98 +244,72 @@ only hinted at. Share of random signatures matching the screened one:
 | 50 | 45.6% | 34.0% |
 | 100 | 46.2% | **50.6%** |
 
-**Selection buys something at ten genes and nothing at a hundred.** In lung at
-a hundred genes it is an even bet whether a randomly drawn signature beats the
-one chosen from 17,924 candidates, and 98% of random signatures clear a coin
-flip. Whatever a long expression signature is measuring, most of the
-transcriptome measures it too.
-
-## More events did not buy discrimination
-
-METABRIC has 7.6 times TCGA's events. Its honest internal C-index is 0.614
-against TCGA's 0.599: **0.015 for 992 extra deaths.**
-
-That does not rescue the small cohort. It relocates the problem. TCGA's 151
-events make any single estimate wildly uncertain, which is a real defect. But
-the ceiling both cohorts run into is not sample size, and no amount of extra
-patients was going to lift a 100-gene expression signature much above 0.61 on
-overall survival here.
-
-## Why the numbers are so easy to believe
-
-TCGA breast cancer carries **151 deaths in 1069 patients**. At the usual ten
-events per candidate predictor that supports about **fifteen** predictors,
-while signatures published on this cohort routinely carry fifty to two
-hundred genes.
-
-The honest interval at a hundred genes spans **0.509 to 0.705**. With this many
-events a single split barely distinguishes a model from a coin, so a single
-split that lands at 0.70 is neither surprising nor evidence.
+In both cancers, screening separates itself from random choice more at ten
+genes than at a hundred. These shares rest on five splits each.
 
 ## The cohorts
 
-| | Samples | Genes | Events (OS) | Event rate | Median follow-up |
+| | Samples | Genes | Events (OS) | Event rate | Median observation time |
 |---|---|---|---|---|---|
 | TCGA BRCA PanCancer Atlas | 1069 | 17,134 shared | 151 | 14.1% | 28.0 months |
 | METABRIC | 1979 | 17,134 shared | 1143 | 57.8% | 116.5 months |
 
-Both from cBioPortal. TCGA is RSEM from RNA-seq, METABRIC is Illumina HT-12
-microarray, and the loader deliberately leaves them on their native scales:
-making them numerically comparable is a modelling choice, and burying it in a
-loader is how a cross-platform drop gets misattributed to overfitting.
+TCGA is RSEM from RNA-seq, METABRIC is Illumina HT-12 microarray. Median
+observation time is taken over all patients, whether they died or were censored.
 
-**Overall survival is the endpoint.** Not by preference but by counting: TCGA
-has 151 OS events against 84 DFS and 83 DSS, and RFS exists in METABRIC alone.
-OS is the only endpoint both large enough and present on both sides.
+**Overall survival is the endpoint** because it is the only one large enough and
+present in both cohorts. TCGA has 151 OS events against 84 for disease-free and
+83 for disease-specific survival, and relapse-free survival exists in METABRIC
+alone.
 
-METABRIC carries **7.6 times** as many events as TCGA, which is why the
-external validation has to run in both directions. A drop when validating out
-of TCGA confounds overfitting with a training cohort too small to fit
-anything.
+**TCGA is small for this task.** At the usual ten events per predictor, 151
+deaths support about fifteen predictors, not a hundred. The honest interval of
+0.509 to 0.705 means a single split landing at 0.70 is neither surprising nor
+evidence. METABRIC has 7.6 times the events and a much narrower honest range,
+0.598 to 0.636 over 10 splits, around a similar score of 0.614. Whether more
+patients would raise the TCGA score is not tested here; that needs a learning
+curve within one cohort.
 
 ## Method notes
 
 **The screen is a score test, not a fitted model.** The honest protocol
-re-screens every gene inside every training fold, so a per-gene Cox optimiser
-would make the experiment unaffordable. What is computed is the Cox score
-statistic at beta = 0, which needs no optimiser: sorting by time turns every
-risk set into a suffix, so all 17k genes reduce to two reverse cumulative
-sums. A genome-wide screen takes **1.9 seconds**. For a binary covariate this
-statistic *is* the log-rank test, which is how the tests pin it down against
-an independent implementation.
+re-screens every gene inside every training fold, so fitting a Cox model per
+gene would be too slow. The Cox score statistic at beta = 0 needs no optimiser:
+sorted by time, every risk set is a suffix, and all genes reduce to two reverse
+cumulative sums. For a binary covariate it equals the log-rank test, which the
+tests check against an independent implementation.
 
-**An unsupervised expression filter runs before all four protocols,
-identically.** It consults no outcome, so it cannot leak, and holding it
-constant means the protocols differ by one thing only. It is not cosmetic:
-**21 of the naive top 100 genes are detected in under a fifth of samples**,
-where one early death among a handful of nonzero samples manufactures an
-extreme statistic. Filtering drops the largest |z| in the cohort from 7.21 to
-5.26.
+**An unsupervised expression filter runs first, identically for every
+protocol.** It looks at no outcome. It drops 21 of the 100 top-ranked genes from
+an unfiltered screen, which are detected in under a fifth of samples, where one
+early death can produce an extreme statistic. The largest |z| falls from 7.21 to
+5.26. The threshold only makes sense for RNA-seq, so cross-cohort work takes the
+gene set from TCGA and applies it to both.
 
-**Repeats, not a single split.** With 151 events, two seeds can differ by more
-than the effect being measured, so every split-based protocol runs 25 times
-and the spread is reported next to the mean.
+**Cohorts keep their native scales in the loader.** Making them comparable is a
+modelling choice, so rescaling is a named condition in the results.
+Within one cohort, standardising with the test set's own statistics is a leak
+and is never done.
 
-## A checklist that fills itself in
+**Repeated gene symbols collapse to the probe with the highest mean**, so the
+result does not depend on row order in the source file.
 
-TRIPOD is a reporting guideline, and it works for what it is: the authors tick
-the items to say each one was reported. What it cannot do is notice that an
-item was reported *and wrong*. Everything above is a study that would tick the
-boxes. It states its sample size, names its validation scheme, reports a
-held-out C-index and an external validation, and the number is inflated by
-0.153 anyway.
+**Calibration and net benefit use Kaplan-Meier, not raw counts.** A censored
+patient is not a survivor. Horizons are limited by follow-up in both the
+training and the evaluation cohort.
 
-So `prognostic/audit.py` turns the reporting topics into **quantities with
-rules**. You supply the evidence, it computes the verdicts. Three outcomes,
-and the third is the one that matters: an item with no evidence behind it is
-never a pass. A checklist that reads "we did not measure this" as "this is
-fine" launders the omission into a tick.
+**Missing clinical values are filled with the cohort median**, without using the
+outcome. METABRIC spells its ER-positive level `Positve`; both spellings are
+accepted, and unrecognised values count as missing rather than negative.
 
-Run on this project's own model, from this project's own result files:
+## A checklist computed from the results
 
-```
-make audit     # -> AUDIT.md, reports/05_audit.json
-```
+TRIPOD asks authors to confirm that each item was reported. That does not catch
+an item that was reported and wrong. `prognostic/audit.py` turns the topics into
+quantities with rules: supply the evidence and it computes the verdicts. An item
+without evidence is "not assessable", never a pass.
+
+Run on this project's own model, trained on TCGA and checked in METABRIC:
 
 **5 pass, 7 flagged, 0 not assessable, of 12 items.** The full report is in
 [AUDIT.md](AUDIT.md). Selected rows:
@@ -305,61 +323,99 @@ make audit     # -> AUDIT.md, reports/05_audit.json
 | U2 | Does it improve on the predictors that are already free? | **flag** | -0.053 [-0.149, +0.039] C-index |
 | E1 | Are the cohorts comparable enough to compare a C-index? | **flag** | event rates differ by 43.6% |
 
-Two of those are worth pulling out.
+R2 passes narrowly, against a limit of 0.10. It and F1, the follow-up item, were
+flagged at ten years and pass at five. The horizon changed, not the model. U2
+uses the TCGA comparison because the audited model was developed there; it
+passes only if the whole range is above zero. S2 applies the ten-events rule to
+all 15,113 screened genes, since selection is where the degrees of freedom are
+spent.
 
-**S2 is a rule this project added.** The ten-events-per-predictor convention is
-applied to the predictors that survived selection. Applied instead to the
-15,113 that competed for the slot, the ratio is 0.0100. Selection is where the
-degrees of freedom are actually spent, and counting only the survivors hides
-that.
-
-**U2 started as the item this project could not assess**, and stayed unpassed
-once it could. Until the clinical baseline existed the audit refused to tick
-it, because a self-audit that cannot fail its author is a press release. With
-the baseline measured it is a flag rather than a gap: adding the signature to
-the free variables changes the score by -0.053 [-0.149, +0.039] in TCGA, where
-the audited model was developed.
-
-The rules and their thresholds are the reusable part. `Evidence` is a flat set
-of numbers, so the checklist runs against an analysis this codebase never
-touched.
+The thresholds are judgement calls and sit in one file. `Evidence` is a flat set
+of numbers, so the checklist can be run on an analysis from another codebase.
 
 ## Reproducing
 
+Needs Python 3.9 or newer, `git`, `make` and `curl`.
+
 ```bash
-make install     # .venv, python 3.9
-make data        # ~1GB from cBioPortal, then builds the aligned cache
-make test        # 96 tests
+make install     # .venv with everything, including the pinned notproven commit
+make test        # needs no data; tests that do are skipped
+make data        # about 1 GB from cBioPortal, then builds the aligned cache
 make all         # every experiment, the audit, then the figures
 ```
 
-The tests target failures that would still produce a fitted model and a
-plausible C-index: a death parsed as a censored observation, an expression
-matrix logged twice, a gene collapsed to the wrong probe, a test set
-standardised with its own statistics, a concordance sign error that returns
-1 - c and reads as a weak model rather than a bug.
+If `python3` is older than 3.9, name another one: `make install
+PYTHON=python3.12`. `make all` also downloads the lung cohort, about another
+1 GB. `make test-published` recomputes the external-validation intervals from
+the cohorts and compares every field with the committed file.
 
-**Note on the data source.** cBioPortal moved its datahub off S3. The old
-`cbioportal-datahub.s3.amazonaws.com` paths now return `AccessDenied` rather
-than a 404, which looks like a network fault and is not. The working host is
-`datahub.assets.cbioportal.org`.
+Both pandas 2 and pandas 3 are supported. Every figure in this README with three
+decimals is checked against `reports/*.json` by the test suite.
 
-## Still to build
+cBioPortal's old `cbioportal-datahub.s3.amazonaws.com` paths return
+`AccessDenied`. The working host is `datahub.assets.cbioportal.org`.
 
-- A third and fourth disease, to turn two points into a range. Two cancers
-  show the same ordering with leaks of 0.153 and 0.061, which is enough to
-  say the ordering generalises and not enough to say what the magnitude
-  depends on
-- Endpoints other than overall survival, where the event shortage that drives
-  the first finding may not apply
-- Nested cross-validation alongside repeated splits, for a tighter point
-  estimate to sit next to the honest interval
+## Limitations and next steps
 
-## Data
+- Two cancers show the same ordering with leaks of 0.153 and 0.061. That is not
+  enough to say what the size depends on
+- Only overall survival is studied. Endpoints closer to the tumour would be
+  less driven by age
+- Internal calibration and net benefit use one split, and net benefit has no
+  interval
+- The clinical and gene variables share one untuned penalty in the combined model
+- No published signature is evaluated, only signatures built by the usual recipe
+- C-index is Harrell's, which depends on the censoring pattern. Uno's version
+  would be a useful check
 
-[TCGA BRCA PanCancer Atlas](https://www.cbioportal.org/study/summary?id=brca_tcga_pan_can_atlas_2018)
-and [METABRIC](https://www.cbioportal.org/study/summary?id=brca_metabric),
-both via cBioPortal. Not redistributed here; `make data` fetches them.
+## Licence, data and citations
 
-Venet D, Dumont JE, Detours V. *Most random gene expression signatures are
-significantly associated with breast cancer outcome.* PLoS Comput Biol, 2011.
+The code is under the [MIT licence](LICENSE). It does not cover the data, which
+are not redistributed here. `make data` downloads them from the
+[cBioPortal datahub](https://github.com/cBioPortal/datahub):
+
+| Study | Terms stated in the download |
+|---|---|
+| [METABRIC](https://www.cbioportal.org/study/summary?id=brca_metabric) | [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/): attribute public use, share adapted databases under the same licence |
+| [TCGA BRCA](https://www.cbioportal.org/study/summary?id=brca_tcga_pan_can_atlas_2018) and [TCGA LUAD](https://www.cbioportal.org/study/summary?id=luad_tcga_pan_can_atlas_2018), PanCancer Atlas | Broad Institute GDAC TCGA Analysis Pipeline License |
+
+METABRIC results here are produced from the METABRIC study as distributed by
+cBioPortal, made available under the ODbL. The TCGA results are in whole or part
+based upon data generated by the
+[TCGA Research Network](https://www.cancer.gov/tcga).
+
+**METABRIC**
+- Curtis C, et al. The genomic and transcriptomic architecture of 2,000 breast
+  tumours reveals novel subgroups. *Nature* 2012;486:346-352.
+  [doi](https://doi.org/10.1038/nature10983)
+- Pereira B, et al. The somatic mutation profiles of 2,433 breast cancers refine
+  their genomic and transcriptomic landscapes. *Nat Commun* 2016;7:11479.
+  [doi](https://doi.org/10.1038/ncomms11479)
+- Rueda OM, et al. Dynamics of breast-cancer relapse reveal late-recurring
+  ER-positive genomic subgroups. *Nature* 2019;567:399-404.
+  [doi](https://doi.org/10.1038/s41586-019-1007-8)
+
+**TCGA PanCancer Atlas**
+- Hoadley KA, et al. Cell-of-origin patterns dominate the molecular
+  classification of 10,000 tumors from 33 types of cancer. *Cell*
+  2018;173:291-304. [doi](https://doi.org/10.1016/j.cell.2018.03.022)
+- Liu J, et al. An integrated TCGA pan-cancer clinical data resource to drive
+  high-quality survival outcome analytics. *Cell* 2018;173:400-416.
+  [doi](https://doi.org/10.1016/j.cell.2018.02.052)
+
+**cBioPortal**
+- Cerami E, et al. The cBio Cancer Genomics Portal: an open platform for
+  exploring multidimensional cancer genomics data. *Cancer Discov*
+  2012;2:401-404. [doi](https://doi.org/10.1158/2159-8290.CD-12-0095)
+- Gao J, et al. Integrative analysis of complex cancer genomics and clinical
+  profiles using the cBioPortal. *Sci Signal* 2013;6:pl1.
+  [doi](https://doi.org/10.1126/scisignal.2004088)
+- de Bruijn I, et al. Analysis and visualization of longitudinal genomic and
+  clinical data from the AACR Project GENIE Biopharma Collaborative in
+  cBioPortal. *Cancer Res* 2023;83:3861-3867.
+  [doi](https://doi.org/10.1158/0008-5472.CAN-23-0816)
+
+**Random signatures**
+- Venet D, Dumont JE, Detours V. Most random gene expression signatures are
+  significantly associated with breast cancer outcome. *PLoS Comput Biol*
+  2011;7:e1002240. [doi](https://doi.org/10.1371/journal.pcbi.1002240)
