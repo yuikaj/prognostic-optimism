@@ -183,7 +183,7 @@ def figure_random(data, theme_name, size="100"):
         ax,
         f"{size} genes picked at random do almost as well\n"
         f"{entry['random_above_half']:.0%} of random signatures beat a coin flip; "
-        f"{entry['fraction_random_matching_selected']:.0%} match the screened one",
+        f"{entry['fraction_random_matching_selected']:.0%} match the screened mean",
         theme,
     )
     ax.legend(frameon=False, fontsize=9, loc="upper left")
@@ -244,50 +244,63 @@ def figure_external(data, theme_name):
     axes[0].set_ylabel("C-index")
     finish(axes[0], theme)
     fig.suptitle(
-        "External validation costs nothing here, in either direction",
+        "At 100 genes the score falls going into METABRIC, not going into TCGA",
         color=theme["fg"], fontsize=12, x=0.02, ha="left", y=1.04,
     )
     return save(fig, "03-external", theme_name)
 
 
 def figure_calibration(data, theme_name):
-    """Predicted against observed risk at the horizon, both models."""
+    """Predicted against observed risk, primary horizon beside the secondary.
+
+    The two are separate panels because one of them is not a fair test: at the
+    longer horizon the external model predicts past its own training follow-up,
+    and its label says so.
+    """
     theme = THEMES[theme_name]
-    fig, ax = plt.subplots(figsize=(6.4, 5.6))
-    style(ax, theme)
-    horizon = data["horizon_months"]
-
-    ax.plot([0, 1], [0, 1], ls=":", color=theme["muted"], lw=1.4, zorder=1)
-    ax.annotate(
-        "perfect calibration", (0.72, 0.72), rotation=45, color=theme["muted"],
-        fontsize=9, ha="center", va="bottom",
+    panels = [(data["horizon_months"], data["models"], "primary")] + [
+        (float(h), models, "secondary")
+        for h, models in data["secondary_horizons"].items()
+    ]
+    fig, axes = plt.subplots(
+        1, len(panels), figsize=(5.4 * len(panels), 5.4), squeeze=False
     )
 
-    for i, (key, model) in enumerate(data["models"].items()):
-        bins = model["calibration"]
-        x = [b["predicted_mean"] for b in bins]
-        y = [b["observed"] for b in bins]
-        lo = [b["observed"] - b["observed_low"] for b in bins]
-        hi = [b["observed_high"] - b["observed"] for b in bins]
-        ax.errorbar(
-            x, y, yerr=[lo, hi], fmt="o-", lw=2, capsize=3, elinewidth=1.4,
-            color=theme["series"][0 if "external" in key else 2],
-            label=model["label"], zorder=3 + i,
-        )
+    for ax, (horizon, models, role) in zip(axes[0], panels):
+        style(ax, theme)
+        ax.plot([0, 1], [0, 1], ls=":", color=theme["muted"], lw=1.4, zorder=1)
+        for i, (key, model) in enumerate(models.items()):
+            bins = model["calibration"]
+            y = [b["observed"] for b in bins]
+            lo = [b["observed"] - b["observed_low"] for b in bins]
+            hi = [b["observed_high"] - b["observed"] for b in bins]
+            beyond = model["extrapolates_training_follow_up"]
+            ax.errorbar(
+                [b["predicted_mean"] for b in bins], y, yerr=[lo, hi],
+                fmt="o--" if beyond else "o-", lw=2, capsize=3, elinewidth=1.4,
+                color=theme["series"][0 if "external" in key else 2],
+                markerfacecolor=theme["bg"] if beyond else None,
+                label=model["label"] + (", extrapolated" if beyond else ""),
+                zorder=3 + i,
+            )
+        ax.set_xlim(0.0, 0.9)
+        ax.set_ylim(0.0, 0.9)
+        ax.set_aspect("equal")
+        ax.set_xlabel(f"predicted risk of death by {horizon:.0f} months")
+        titled(ax, f"{horizon:.0f} months ({role})", theme)
+        ax.legend(frameon=False, fontsize=8, loc="upper left")
+        finish(ax, theme)
 
-    ax.set_xlim(0.1, 0.9)
-    ax.set_ylim(0.1, 0.9)
-    ax.set_aspect("equal")
-    ax.set_xlabel(f"predicted risk of death by {horizon:.0f} months")
-    ax.set_ylabel("observed (Kaplan-Meier)")
-    titled(
-        ax,
-        "The external model ranks, but its probabilities are wrong\n"
-        "quintiles of predicted risk, METABRIC",
-        theme,
+    axes[0][0].set_ylabel("observed (Kaplan-Meier)")
+    finish(axes[0][0], theme)
+    limit = data["tcga_max_supportable_months"]
+    fig.suptitle(
+        "The external model's risks are too spread out at five years\n"
+        "METABRIC, quintiles of predicted risk; dotted line is perfect "
+        f"calibration.\nTCGA follow-up supports {limit:.0f} months, so its "
+        "120-month risks are extrapolated",
+        color=theme["fg"], fontsize=11, x=0.06, ha="left", y=1.02,
     )
-    ax.legend(frameon=False, fontsize=9, loc="upper left")
-    finish(ax, theme)
     return save(fig, "04-calibration", theme_name)
 
 
@@ -298,11 +311,6 @@ def figure_decision_curve(data, theme_name):
     style(ax, theme)
     horizon = data["horizon_months"]
 
-    first = next(iter(data["models"].values()))["net_benefit"]
-    ax.plot(
-        [r["threshold"] for r in first], [r["treat_all"] for r in first],
-        color=theme["muted"], lw=1.8, ls="--", label="treat everyone", zorder=2,
-    )
     ax.axhline(0.0, color=theme["muted"], lw=1.2, ls=":", zorder=1)
     ax.annotate(
         "treat nobody", (0.06, 0), xytext=(0, 5), textcoords="offset points",
@@ -313,17 +321,34 @@ def figure_decision_curve(data, theme_name):
         rows = model["net_benefit"]
         ax.plot(
             [r["threshold"] for r in rows], [r["net_benefit"] for r in rows],
-            "o-", markersize=4, lw=2, zorder=4 + i,
+            "-", lw=2, zorder=4 + i,
             color=theme["series"][0 if "external" in key else 2],
             label=model["label"],
         )
+        # Each model is judged on its own patients, so each has its own
+        # treat-everyone line: the held-out 30% is not the whole cohort.
+        ax.plot(
+            [r["threshold"] for r in rows], [r["treat_all"] for r in rows],
+            color=theme["series"][0 if "external" in key else 2],
+            lw=1.4, ls="--", alpha=0.7, zorder=2,
+            label="treat everyone, same patients",
+        )
+        won = set(model["which_thresholds_beat_both"])
+        ax.plot(
+            [r["threshold"] for r in rows if r["threshold"] in won],
+            [r["net_benefit"] for r in rows if r["threshold"] in won],
+            "o", markersize=6, zorder=6 + i,
+            color=theme["series"][0 if "external" in key else 2],
+        )
 
+    # Treat-all falls off a cliff at high thresholds and would flatten the rest.
+    ax.set_ylim(-0.08, None)
     ax.set_xlabel("threshold probability at which a patient would be treated")
     ax.set_ylabel(f"net benefit at {horizon:.0f} months")
     titled(
         ax,
         "Does acting on the model beat treating everyone?\n"
-        "METABRIC, 100-gene signature",
+        "METABRIC, 100-gene signature. Dots: beats both alternatives",
         theme,
     )
     ax.legend(frameon=False, fontsize=9, loc="upper right")
@@ -332,8 +357,10 @@ def figure_decision_curve(data, theme_name):
 
 
 ARM_LABELS = {
-    "clinical": "clinical variables (free)",
-    "npi": "Nottingham index (free)",
+    "clinical": "clinical variables, with age",
+    "clinical_no_age": "clinical variables, no age",
+    "age": "age alone",
+    "npi": "Nottingham index",
     "signature": "100-gene signature",
     "combined": "clinical + signature",
 }
@@ -344,7 +371,7 @@ def figure_baseline(data, theme_name):
     theme = THEMES[theme_name]
     cohorts = list(data["cohorts"])
     fig, axes = plt.subplots(
-        1, len(cohorts), figsize=(11.0, 4.2), sharex=True
+        1, len(cohorts), figsize=(11.5, 5.2), sharex=True
     )
     fig.subplots_adjust(wspace=0.55)
 
@@ -356,6 +383,8 @@ def figure_baseline(data, theme_name):
         order = [a for a in ARM_LABELS if a in arms]
         colours = {
             "clinical": theme["series"][3],
+            "clinical_no_age": theme["series"][3],
+            "age": theme["muted"],
             "npi": theme["muted"],
             "signature": theme["series"][0],
             "combined": theme["series"][2],
@@ -369,13 +398,13 @@ def figure_baseline(data, theme_name):
                 markersize=7, zorder=3,
             )
             ax.text(
-                entry["mean"], i + 0.28, f"{entry['mean']:.3f}",
+                entry["mean"], i + 0.36, f"{entry['mean']:.3f}",
                 color=theme["fg"], fontsize=9, ha="center",
             )
         ax.axvline(0.5, color=theme["muted"], ls=":", lw=1.2, zorder=1)
         ax.set_yticks(range(len(order)))
         ax.set_yticklabels([ARM_LABELS[a] for a in order], fontsize=9)
-        ax.set_ylim(-0.6, len(order) - 0.3)
+        ax.set_ylim(-0.6, len(order) + 0.9)
         ax.invert_yaxis()
         ax.set_xlabel("C-index")
         contrast = data["cohorts"][name]["contrasts"]["combined_minus_clinical"]
@@ -384,14 +413,14 @@ def figure_baseline(data, theme_name):
             "signature added to clinical:\n"
             f"{contrast['mean']:+.3f} "
             f"[{contrast['p2.5']:+.3f}, {contrast['p97.5']:+.3f}]",
-            xy=(0.02, 0.04), xycoords="axes fraction", fontsize=9,
-            color=theme["fg"], va="bottom",
+            xy=(0.98, 0.02), xycoords="axes fraction", fontsize=9,
+            color=theme["fg"], va="bottom", ha="right",
         )
         finish(ax, theme)
 
     fig.suptitle(
-        "The free clinical variables win, and the signature adds nothing to them",
-        color=theme["fg"], fontsize=12, x=0.02, ha="left", y=1.06,
+        "Clinical variables beat the signature, and part of that lead is age",
+        color=theme["fg"], fontsize=12, x=0.02, ha="left", y=1.0,
     )
     return save(fig, "06-clinical-baseline", theme_name)
 
